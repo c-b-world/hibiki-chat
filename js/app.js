@@ -89,7 +89,7 @@ function stickerSVG(id,size=96){
 function patternSVG(seedStr){
  let h=0;for(const c of String(seedStr))h=(h*31+c.charCodeAt(0))>>>0;
  const shapes=[];
- for(let i=0;i<6;i++){h=(h*1103515245+12345)>>>0;const x=h%80+5,y=(h>>8)%80+5,r=(h>>16)%16+7;
+ for(let i=0;i<6;i++){h=(h*1103515245+12345)>>>0;const x=h%80+5,y=(h>>>8)%80+5,r=(h>>>16)%16+7;
  shapes.push(i%3===0?`<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(255,255,255,.20)"/>`
   :i%3===1?`<rect x="${x}" y="${y}" width="${r*1.4}" height="${r*1.4}" rx="4" fill="rgba(0,0,0,.14)" transform="rotate(24 ${x} ${y})"/>`
   :`<polygon points="${x},${y-r} ${x+r},${y+r} ${x-r},${y+r}" fill="rgba(255,255,255,.16)"/>`)}
