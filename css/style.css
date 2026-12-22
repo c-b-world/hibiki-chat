@@ -581,3 +581,9 @@ body.theme-light .popover{background:#fff}
 .frame-angel{border:3px solid #ffd700;box-shadow:0 0 14px #ffe98a,0 0 4px #fff}
 .angel-wings{position:absolute;left:50%;top:-32%;width:170%;transform:translateX(-50%);z-index:0;pointer-events:none;filter:drop-shadow(0 0 4px #ffe98a)}
 .avatar-wrap .avatar{position:relative;z-index:1}
+
+.msg-text ul,.msg-text ol{margin:0;padding-left:20px}
+.msg-text li{margin:0;line-height:1.4}
+.msg-text pre{margin:4px 0;padding:8px 10px}
+.msg-text blockquote{margin:4px 0}
+.md-h1,.md-h2,.md-h3{margin:0}

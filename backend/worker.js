@@ -131,27 +131,11 @@ async function ensureSeed(env) {
         await env.DB.prepare(
           "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at,pinned) VALUES(?,?,?,?,?,?,?,1)")
           .bind(uid(), cid, "hibiki_bot",
-            "# Hibiki 公式サーバーのルール
-```
-楽しく話そう。相手を尊重してね
-荒らし・スパム・連投禁止
-個人情報（住所・電話番号など）は貼らない
-宣伝は許可された場所だけ
-困ったら管理人・モデレーターに相談してね
-ルール違反はメッセージ削除やタイムアウトの対象になります
-```",
+            "# Hibiki 公式サーバーのルール\n```\n楽しく話そう。相手を尊重してね\n荒らし・スパム・連投禁止\n個人情報（住所・電話番号など）は貼らない\n宣伝は許可された場所だけ\n困ったら管理人・モデレーターに相談してね\nルール違反はメッセージ削除やタイムアウトの対象になります\n```",
             "{}", "[]", now()).run();
       } else {
         await env.DB.prepare("UPDATE messages SET text=? WHERE channel_id=? AND author_id='hibiki_bot'")
-          .bind("# Hibiki 公式サーバーのルール
-```
-楽しく話そう。相手を尊重してね
-荒らし・スパム・連投禁止
-個人情報（住所・電話番号など）は貼らない
-宣伝は許可された場所だけ
-困ったら管理人・モデレーターに相談してね
-ルール違反はメッセージ削除やタイムアウトの対象になります
-```", rule.id).run();
+          .bind("# Hibiki 公式サーバーのルール\n```\n楽しく話そう。相手を尊重してね\n荒らし・スパム・連投禁止\n個人情報（住所・電話番号など）は貼らない\n宣伝は許可された場所だけ\n困ったら管理人・モデレーターに相談してね\nルール違反はメッセージ削除やタイムアウトの対象になります\n```", rule.id).run();
       }
       const newsCh = await env.DB.prepare(
         "SELECT id FROM channels WHERE server_id=? AND name='お知らせ'").bind(official.id).first();
