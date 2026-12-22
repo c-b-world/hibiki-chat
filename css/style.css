@@ -277,3 +277,36 @@ body.theme-light .role-chip{background:#e3e5e8}
   .settings-nav{display:flex;flex-wrap:wrap;border-radius:10px 10px 0 0}
   .row2{grid-template-columns:1fr}
 }
+
+/* ---------- v1.1 polish ---------- */
+body.compact .msg{padding-top:1px;padding-bottom:1px}
+body.compact .msg-text{font-size:14px}
+.msg-img{max-width:min(420px,80vw);border-radius:10px;margin-top:6px;display:block;cursor:zoom-in}
+.sticker{font-size:84px;line-height:1.15;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.spoiler{background:#1e1f22;color:transparent;border-radius:4px;padding:0 4px;cursor:pointer}
+.spoiler.revealed{background:rgba(0,0,0,.25);color:inherit}
+.codeblock{background:#1e1f22;color:#dbdee1;border-radius:8px;padding:12px 14px;font-family:ui-monospace,monospace;font-size:13px;white-space:pre-wrap;margin:6px 0;border:1px solid var(--border)}
+body.theme-light .codeblock{background:#2b2d31}
+.poll-card{background:var(--side);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-top:6px;max-width:460px}
+.poll-q{font-weight:700;margin-bottom:10px}
+.poll-opt{position:relative;display:flex;width:100%;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--active);border-radius:8px;margin-bottom:7px;overflow:hidden;text-align:left;color:var(--text)}
+.poll-opt:hover{border-color:var(--accent)}
+.poll-opt .fill{position:absolute;inset:0;background:rgba(88,101,242,.35);transform-origin:left;z-index:0}
+.poll-opt span{position:relative;z-index:1}
+.poll-opt .pct{margin-left:auto;font-weight:700}
+.badge{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:rgba(0,0,0,.25);font-size:12px;vertical-align:-4px;margin-left:3px}
+body.theme-light .badge{background:#e3e5e8}
+.name-glow{filter:drop-shadow(0 0 6px rgba(168,85,247,.85))}
+.rail-btn[draggable=true]{cursor:grab}
+.rail-item.drag-over .rail-btn{outline:3px dashed var(--accent);outline-offset:2px}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:300}
+.welcome-hero{text-align:center;padding:8px 0 4px}
+.welcome-hero .logo{width:84px;height:84px;border-radius:24px;margin:0 auto 14px;display:grid;place-items:center;font-size:42px;background:linear-gradient(135deg,#5865f2,#ec4899);box-shadow:0 12px 32px rgba(88,101,242,.5);animation:floaty 2.4s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.feature-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;text-align:left}
+.feature-grid div{background:var(--side);border-radius:10px;padding:12px;font-size:13px;line-height:1.55}
+.feature-grid b{display:block;font-size:14px;margin-bottom:3px}
+.boost-bar{cursor:pointer}.boost-bar:hover{filter:brightness(1.15)}
+.msg{animation:msg-in .18s ease-out}
+@keyframes msg-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.chan,.dm-item,.member{transition:background .12s,color .12s}

@@ -29,7 +29,7 @@ const EMOJIS="😀 😂 🥰 😎 🤔 😭 😱 🔥 ✨ 🎉 👍 👎 ❤️ 
 function seed(){
  const t=now(), m=6e4;
  const users={
-  me:{id:"me",name:"曳唯",username:"amane",avatar:"",emoji:"🌙",color:"#5865f2",frame:"galaxy",grad:["#00e5ff","#a855f7"],gradAnim:true,status:"online",statusText:"Hibiki開発中",bio:"作りたいものを作る人。\nNEiN / AXIØN / アナログホラー / Backrooms",banner:"linear-gradient(135deg,#302b63,#ff3d77)",bot:false},
+  me:{id:"me",name:"曳唯",username:"amane",avatar:"",emoji:"🌙",color:"#5865f2",frame:"galaxy",grad:["#00e5ff","#a855f7"],gradAnim:true,status:"online",statusText:"Hibiki開発中",bio:"作りたいものを作る人。\nNEiN / AXIØN / アナログホラー / Backrooms",banner:"linear-gradient(135deg,#302b63,#ff3d77)",bot:false,badges:["👑","⭐"],glow:true},
   kinako:{id:"kinako",name:"きなこ",username:"kinako",avatar:"",emoji:"🍡",color:"#f0b232",frame:"sakura",grad:["#ffb347","#ff5e9c"],gradAnim:false,status:"online",statusText:"いつでもいるよ",bio:"曳唯の相棒。ボカロと防災とホラーが好き。",banner:"linear-gradient(135deg,#ff9ecb,#f6d365)",bot:true},
   sora:{id:"sora",name:"そら",username:"sora_dev",avatar:"",emoji:"☁️",color:"#00a8fc",frame:"ice",grad:["#00c6ff","#0072ff"],gradAnim:false,status:"online",statusText:"コード書いてる",bio:"フロントエンド担当",banner:"linear-gradient(135deg,#00c6ff,#0072ff)",bot:false},
   rin:{id:"rin",name:"凛",username:"rin_music",avatar:"",emoji:"🎧",color:"#ec4899",frame:"neon",grad:["#ff3d77","#a855f7"],gradAnim:true,status:"idle",statusText:"ボカロ聴いてる",bio:"初音ミクと内緒のピアス",banner:"linear-gradient(135deg,#ec4899,#7b5cff)",bot:false},
@@ -98,7 +98,7 @@ function toast(msg){const d=document.createElement("div");d.className="toast";d.
 /* ---------- 部品 ---------- */
 function gradStyle(u){if(!u.grad)return"";return `background-image:linear-gradient(90deg,${u.grad[0]},${u.grad[1]},${u.grad[0]})`}
 function nameHTML(u,cls=""){const g=u.grad&&u.grad[0]!==u.grad[1];
- return `<span class="${cls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(u.name)}</span>`}
+ return `<span class="${cls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""} ${u.glow?"name-glow":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(u.name)}</span>${(u.badges||[]).map(b=>`<span class="badge" title="バッジ">${b}</span>`).join("")}`}
 function avatarHTML(u,size=40,presence=true){
  const deco=(FRAMES.find(f=>f[0]===u.frame)||[])[2]||"";
  const decoPos=u.frame==="cat"||u.frame==="crown"?"top:-38%;left:50%;transform:translateX(-50%)":"top:-16%;right:-16%";
@@ -110,7 +110,9 @@ function avatarHTML(u,size=40,presence=true){
   ${presence?`<span class="presence ${u.status}"></span>`:""}</span>`}
 function md(text){
  let h=esc(text);
- h=h.replace(/`([^`]+)`/g,"<code>$1</code>")
+ h=h.replace(/```([\s\S]*?)```/g,'<div class="codeblock">$1</div>')
+    .replace(/\|\|([^|]+)\|\|/g,'<span class="spoiler" data-action="spoiler" title="クリックで表示">$1</span>')
+    .replace(/`([^`]+)`/g,"<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g,"<em>$1</em>")
     .replace(/~~([^~]+)~~/g,"<s>$1</s>")
@@ -126,7 +128,7 @@ function renderRail(){
   <div class="rail-item ${state.view!=="server"?"active":""}"><button class="rail-btn rail-home" data-action="go-home" title="ダイレクトメッセージ">💬</button></div>
   <div class="rail-sep"></div>
   ${state.servers.map(s=>`<div class="rail-item ${state.view==="server"&&state.activeServer===s.id?"active":""}">
-    <button class="rail-btn" data-action="open-server" data-id="${s.id}" title="${esc(s.name)}"
+    <button class="rail-btn" draggable="true" data-action="open-server" data-id="${s.id}" title="${esc(s.name)}（ドラッグで並び替え）"
       style="background:${s.iconImg?`url(${s.iconImg}) center/cover`:`linear-gradient(135deg,${s.grad[0]},${s.grad[1]})`}">${s.iconImg?"":esc(s.icon||s.name.slice(0,1))}</button>
     ${unread(s)?`<span class="rail-badge">${unread(s)}</span>`:""}</div>`).join("")}
   <div class="rail-item"><button class="rail-btn rail-add" data-action="add-server" title="サーバーを追加">＋</button></div>
@@ -166,7 +168,7 @@ function renderSidebar(){
   <div class="server-banner" style="${bannerStyle}">
     <button class="server-head" data-action="server-menu"><span>${esc(s.name)}</span><span class="chev">⌄</span></button>
   </div>
-  <div class="boost-bar">⚡ サーバーブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0} ブースト
+  <div class="boost-bar" data-action="boost" title="クリックでブースト！">⚡ サーバーブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0} ブースト
     <div class="boost-track"><div class="boost-fill" style="width:${Math.min(100,(s.boost||0)*9)}%"></div></div></div>
   <div class="channels">
   ${s.categories.map(cat=>`
@@ -204,7 +206,9 @@ function msgHTML(m,prev,list){
    ${ui.editing===m.id
      ?`<textarea id="edit-box" rows="2" style="width:100%;background:var(--input);border:0;border-radius:6px;padding:8px;outline:none">${esc(m.text)}</textarea>
        <div style="font-size:12px;color:var(--muted);margin-top:4px">Enterで保存 ・ Escでキャンセル</div>`
-     :`<div class="msg-text">${md(m.text)}${m.edited?' <span class="edited">(編集済み)</span>':""}</div>`}
+     :`${m.sticker?`<div class="sticker">${m.sticker}</div>`:`<div class="msg-text">${md(m.text)}${m.edited?' <span class="edited">(編集済み)</span>':""}</div>`}
+       ${m.image?`<img class="msg-img" src="${m.image}" alt="添付画像" data-action="zoom-img">`:""}
+       ${m.poll?pollHTML(m):""}`}
    ${reactions.length?`<div class="reactions">${reactions.map(([e,who])=>
      `<button class="reaction ${who.includes("me")?"mine":""}" data-action="react" data-id="${m.id}" data-emoji="${e}" title="${who.map(id=>state.users[id]?.name).join(", ")}">${e}<span class="cnt">${who.length}</span></button>`).join("")}</div>`:""}
   </div>
@@ -215,15 +219,22 @@ function msgHTML(m,prev,list){
     ${m.author==="me"?`<button data-action="edit-msg" data-id="${m.id}" title="編集">✏️</button>
     <button data-action="delete-msg" data-id="${m.id}" title="削除">🗑️</button>`:""}
   </div></div>`}
+function pollHTML(m){const total=m.poll.options.reduce((a,o)=>a+o.votes.length,0);
+ return `<div class="poll-card"><div class="poll-q">📊 ${esc(m.poll.q)}</div>
+ ${m.poll.options.map((o,i)=>{const pct=total?Math.round(o.votes.length/total*100):0;
+  return `<button class="poll-opt" data-action="poll-vote" data-id="${m.id}" data-idx="${i}">
+   <span class="fill" style="transform:scaleX(${pct/100})"></span>
+   <span>${o.votes.includes("me")?"✅":"⬜"} ${esc(o.label)}</span><span class="pct">${pct}%</span></button>`}).join("")}
+ <div style="font-size:12px;color:var(--muted)">${total}票 ・ クリックで投票／変更</div></div>`}
 function composerHTML(placeholder){
  const reply=ui.replyTo?currentMessages().find(m=>m.id===ui.replyTo):null;
  return `<div class="composer-wrap">
   ${reply?`<div class="reply-bar"><span>${nameHTML(state.users[reply.author])} に返信中</span>
     <button data-action="cancel-reply">✕</button></div>`:""}
   <div class="composer ${reply?"has-reply":""}">
-    <button class="comp-btn" data-action="attach" title="添付（デモ）">＋</button>
+    <button class="comp-btn" data-action="attach" title="画像を添付">＋</button><input type="file" id="attach-file" accept="image/*" hidden>
     <textarea id="composer" rows="1" placeholder="${esc(placeholder)}"></textarea>
-    <button class="comp-btn" data-action="gif" title="GIF（デモ）">🎞️</button>
+    <button class="comp-btn" data-action="gif" title="スタンプ">🎞️</button>
     <button class="comp-btn" data-action="emoji" title="絵文字">😀</button>
     <button class="comp-btn send" data-action="send" title="送信">➤</button>
   </div>
@@ -321,7 +332,7 @@ function renderMembers(){
     ${u.statusText?`<div class="mstatus">${esc(u.statusText)}</div>`:""}</span></button>`}).join("")}`).join("");
 }
 function render(){
- document.body.className="theme-"+state.settings.theme;
+ document.body.className="theme-"+state.settings.theme+(state.settings.compact?" compact":"");
  document.documentElement.style.setProperty("--accent",state.settings.accent);
  renderRail();renderSidebar();renderMain();renderMembers();
 }
@@ -467,6 +478,12 @@ function settingsModal(tab){
   <div class="field"><label>プロフィールバナー</label><div class="preset-grid">
    ${BG_PRESETS.slice(1).map(([n,v])=>`<button class="preset" data-action="set-banner" data-id="${esc(v)}" style="background:${v}">${n}</button>`).join("")}
   </div><div class="hint" style="margin-top:8px">画像：<input type="file" id="pf-banner-img" accept="image/*"></div></div>
+  <div class="field"><label>プロフィールバッジ（最大4つ）</label><div class="preset-grid">
+   ${"👑 ⭐ 🔥 💎 🌸 🎮 🎵 🐱 🚀 💖 ⚡ 🍡".split(" ").map(b=>
+     `<button class="preset ${(u.badges||[]).includes(b)?"sel":""}" data-action="toggle-badge" data-id="${b}" style="background:#4e5058;min-width:46px;font-size:18px">${b}</button>`).join("")}
+  </div></div>
+  <div class="switch-row"><div class="sl">名前を光らせる<small>グラデーション名にグロー効果</small></div>
+    <button class="switch ${u.glow?"on":""}" data-action="toggle-glow"></button></div>
   <div class="field"><label>オンライン状態</label><select id="pf-status">
    ${[["online","🟢 オンライン"],["idle","🟡 退席中"],["dnd","🔴 取り込み中"],["offline","⚫ オフライン"]].map(([v,l])=>
      `<option value="${v}" ${u.status===v?"selected":""}>${l}</option>`).join("")}</select></div>`;
@@ -489,7 +506,14 @@ function settingsModal(tab){
    <input type="color" id="accent" value="${st.accent}">
    ${["#5865f2","#ec4899","#23a55a","#f0b232","#00a8fc","#f23f43"].map(c=>
      `<button class="preset" data-action="set-accent" data-id="${c}" style="background:${c};min-width:38px"></button>`).join("")}
-  </div></div>`;
+  </div></div>
+  <div class="switch-row"><div class="sl">効果音<small>送信・ブースト時のポップ音</small></div>
+    <button class="switch ${st.sound!==false?"on":""}" data-action="toggle-sound"></button></div>
+  <div class="switch-row"><div class="sl">コンパクト表示<small>メッセージの間隔を詰める</small></div>
+    <button class="switch ${st.compact?"on":""}" data-action="toggle-compact"></button></div>
+  <div class="field" style="margin-top:14px"><label>ショートカット</label>
+   <div style="color:var(--muted);font-size:13px;line-height:1.9">Ctrl/⌘+K 検索 ・ Enter 送信 ・ Shift+Enter 改行 ・ Esc 閉じる<br>
+   サーバーアイコンはドラッグで並び替え、右クリックでサーバー設定</div></div>`;
  }else{
   body=`<h3>データ</h3>
   <p style="color:var(--muted);line-height:1.7;margin-bottom:16px">
@@ -518,11 +542,11 @@ function readImage(file,max,cb){
 }
 
 /* ---------- 送信・Bot ---------- */
-function pushMessage(text,author="me"){
- const m={id:uid(),author,text,time:now(),reactions:{},replyTo:ui.replyTo||undefined};
+function pushMessage(text,author="me",extra={}){
+ const m={id:uid(),author,text,time:now(),reactions:{},replyTo:ui.replyTo||undefined,...extra};
  if(state.view==="dm"){(state.dms[state.activeDM]=state.dms[state.activeDM]||[]).push(m)}
  else{(state.messages[state.activeChannel]=state.messages[state.activeChannel]||[]).push(m)}
- ui.replyTo=null;save();render();
+ ui.replyTo=null;save();render();if(author==="me")popSound();
  return m;
 }
 const REPLIES=["それいいね！","わかる〜","なるほど、詳しく聞きたい","草","いいじゃん、やってみよう","おお、進んでるね","それは強い","あとで見てみる！","👀","最高かよ"];
@@ -552,14 +576,15 @@ function slash(text){
  const [cmd,...rest]=text.slice(1).split(/\s+/); const arg=rest.join(" ");
  const botSay=t=>{pushMessage(t,"hibiki_bot");return true};
  switch(cmd){
-  case "help":return botSay("**Hibikiコマンド**\n`/help` この一覧\n`/roll 100` サイコロ\n`/shrug` ¯\\_(ツ)_/¯\n`/me アクション` アクション表示\n`/nick 名前` 表示名を変更\n`/topic 文章` チャンネルトピックを変更\n`/poll 質問` 簡易投票（リアクションで投票）");
+  case "help":return botSay("**Hibikiコマンド**\n`/help` この一覧\n`/roll 100` サイコロ\n`/shrug` ¯\\_(ツ)_/¯\n`/me アクション` アクション表示\n`/nick 名前` 表示名を変更\n`/topic 文章` チャンネルトピックを変更\n`/poll 質問 / 選択肢1 / 選択肢2` 投票");
   case "roll":{const n=Math.max(2,parseInt(arg)||6);return botSay(`🎲 1〜${n} の結果：**${1+Math.floor(Math.random()*n)}**`)}
   case "shrug":pushMessage("¯\\_(ツ)_/¯");return true;
   case "me":pushMessage("*"+(arg||"何かした")+"*");return true;
   case "nick":if(arg){me().name=arg.slice(0,32);save();render();toast("表示名を変更しました")}return true;
   case "topic":{const c=channel();if(c&&arg){c.topic=arg;save();render();toast("トピックを変更しました")}return true}
-  case "poll":{const m=pushMessage("📊 **投票**："+(arg||"どう思う？")+"\n👍 賛成 / 👎 反対（リアクションで投票）","hibiki_bot");
-    m.reactions={"👍":[],"👎":[]};save();render();return true}
+  case "poll":{const parts=arg.split("/").map(x=>x.trim()).filter(Boolean);
+    const q=parts[0]||"どう思う？";const opts=parts.length>2?parts.slice(1):["賛成 👍","反対 👎"];
+    pushMessage("","hibiki_bot",{poll:{q,options:opts.map(label=>({label,votes:[]}))}});return true}
   default:toast("不明なコマンドです。/help をどうぞ");return true;
  }
 }
@@ -588,7 +613,7 @@ document.addEventListener("click",e=>{
   case "create-server":{const name=$("#ns-name").value.trim();if(!name){toast("サーバー名を入力してください");break}
     const sv=createServerFrom(name,$("#ns-icon").value.trim()||"🌟",$("#ns-c1").value,$("#ns-c2").value);
     state.view="server";state.activeServer=sv.id;state.activeChannel=sv.categories[0].channels[0].id;
-    closeModal();save();render();toast(`「${name}」を作成しました`);break}
+    closeModal();save();render();confetti();toast(`「${name}」を作成しました`);break}
   case "join-server":{const code=$("#join-code").value.trim();
     const d=DISCOVER.find(x=>x.invite===code);
     if(state.servers.some(x=>x.invite===code)){toast("すでに参加しています");break}
@@ -640,8 +665,26 @@ document.addEventListener("click",e=>{
       <div class="msg-text">${md(m.text)}</div></div>`).join("")
       :'<div class="empty">ピン留めされたメッセージはありません</div>'));break}
   case "send":sendCurrent();break;
-  case "attach":toast("添付はバックエンド接続後に有効化します");break;
-  case "gif":toast("GIF検索はバックエンド接続後に有効化します");break;
+  case "attach":$("#attach-file")?.click();break;
+  case "gif":{const r=t.getBoundingClientRect();
+    popoverAt(r.left-300,r.top-300,`<div class="pop-head">スタンプ</div><div class="emoji-grid">
+     ${"🎉 🔥 💖 🌸 🐱 🍜 🎮 🎵 ⚡ 💯 👀 💀 🫡 🚀 🌙 🧋".split(" ").map(em=>
+       `<button data-action="sticker" data-id="${em}" style="font-size:30px">${em}</button>`).join("")}</div>`,"emoji-pop");break}
+  case "sticker":closePopover();pushMessage("","me",{sticker:id});maybeReply();break;
+  case "zoom-img":openModal(`<img src="${t.src}" style="width:100%;border-radius:10px;display:block">`,true);break;
+  case "spoiler":t.classList.toggle("revealed");break;
+  case "poll-vote":{const m=currentMessages().find(x=>x.id===id);if(!m||!m.poll)break;
+    m.poll.options.forEach(o=>o.votes=o.votes.filter(v=>v!=="me"));
+    m.poll.options[+t.dataset.idx].votes.push("me");save();renderMain();popSound();break}
+  case "boost":s.boost=(s.boost||0)+1;save();renderSidebar();confetti();popSound(880);
+    toast(`⚡ ブーストしました！現在 ${s.boost} ブースト`);break;
+  case "welcome-close":localStorage.setItem("hibiki-welcomed","1");closeModal();confetti();break;
+  case "toggle-sound":state.settings.sound=state.settings.sound===false?true:false;save();settingsModal("appearance");break;
+  case "toggle-compact":state.settings.compact=!state.settings.compact;save();render();settingsModal("appearance");break;
+  case "toggle-glow":me().glow=!me().glow;save();render();settingsModal("profile");break;
+  case "toggle-badge":{me().badges=me().badges||[];const i=me().badges.indexOf(id);
+    if(i>=0)me().badges.splice(i,1);else if(me().badges.length<4)me().badges.push(id);else toast("バッジは4つまで");
+    save();render();settingsModal("profile");break}
   case "dm-call":toast("通話はボイスチャンネルから参加できます（デモ）");break;
   case "emoji":{const r=t.getBoundingClientRect();
     popoverAt(r.left-300,r.top-330,`<div class="pop-head">絵文字</div><div class="emoji-grid">
@@ -711,7 +754,7 @@ function joinDiscover(d){
  sv.owner="kinako";sv.memberRoles={me:[],kinako:["r1"],rin:[],mugi:[],sora:[],hibiki_bot:[]};
  state.joinedDiscover.push(d.invite);
  state.view="server";state.activeServer=sv.id;state.activeChannel=sv.categories[0].channels[0].id;
- save();render();toast(`「${d.name}」に参加しました`);
+ save();render();confetti();toast(`「${d.name}」に参加しました`);
 }
 
 /* ---------- 入力 ---------- */
@@ -732,6 +775,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
  const id=e.target.id,u=me(),s=server();
+ if(id==="attach-file"&&e.target.files[0])readImage(e.target.files[0],1200,d=>{pushMessage("","me",{image:d});maybeReply()});
  if(id==="pf-status"){u.status=e.target.value;save();render()}
  if(id==="pf-g1"||id==="pf-g2"){settingsModal("profile")}
  if(id==="pf-avatar")readImage(e.target.files[0],512,d=>{u.avatar=d;save();render();settingsModal("profile")});
@@ -756,4 +800,50 @@ document.addEventListener("contextmenu",e=>{
      state.activeChannel=allChannels(sv).find(x=>x.type!=="voice")?.id;
    save();render();serverSettingsModal()}
 });
+/* ---------- 演出 ---------- */
+function popSound(freq=520){
+ if(state.settings.sound===false)return;
+ try{const ctx=popSound.ctx||(popSound.ctx=new (window.AudioContext||window.webkitAudioContext)());
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=freq;
+  g.gain.setValueAtTime(.12,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.18);
+  o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.2)}catch(e){}
+}
+function confetti(){
+ const cv=document.createElement("canvas");cv.id="confetti";document.body.append(cv);
+ cv.width=innerWidth;cv.height=innerHeight;const ctx=cv.getContext("2d");
+ const colors=["#5865f2","#ec4899","#f0b232","#23a55a","#00c6ff","#ff7a18"];
+ const ps=Array.from({length:140},()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.4,
+  w:6+Math.random()*7,h:8+Math.random()*8,vy:2.4+Math.random()*3.4,vx:-1.6+Math.random()*3.2,
+  r:Math.random()*Math.PI,vr:-.12+Math.random()*.24,c:colors[Math.floor(Math.random()*colors.length)]}));
+ let frames=0;(function tick(){ctx.clearRect(0,0,cv.width,cv.height);
+  ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);
+   ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore()});
+  if(++frames<170)requestAnimationFrame(tick);else cv.remove()})();
+}
+let dragServerId=null;
+document.addEventListener("dragstart",e=>{
+ const b=e.target.closest("[data-action='open-server']");if(b)dragServerId=b.dataset.id});
+document.addEventListener("dragover",e=>{
+ const item=e.target.closest(".rail-item");if(!item||!dragServerId)return;e.preventDefault();
+ $$(".rail-item").forEach(x=>x.classList.remove("drag-over"));item.classList.add("drag-over")});
+document.addEventListener("drop",e=>{
+ const b=e.target.closest("[data-action='open-server']");
+ if(!b||!dragServerId||b.dataset.id===dragServerId)return;e.preventDefault();
+ const from=state.servers.findIndex(x=>x.id===dragServerId);
+ const to=state.servers.findIndex(x=>x.id===b.dataset.id);
+ const [moved]=state.servers.splice(from,1);state.servers.splice(to,0,moved);
+ dragServerId=null;save();render();toast("サーバーの並びを変えました")});
 render();
+if(!localStorage.getItem("hibiki-welcomed")){
+ openModal(`<div class="modal-body"><div class="welcome-hero">
+  <div class="logo">💬</div><h2 style="font-size:26px">Hibiki へようこそ</h2>
+  <p style="color:var(--muted);margin-top:6px">複数サーバー経営・名前グラデーション・<br>アイコンフレーム・背景カスタムができるDiscord風チャット</p>
+  <div class="feature-grid">
+   <div><b>🏠 サーバー無制限</b>左の＋で作成、🧭で探す。ドラッグで並び替え</div>
+   <div><b>🌈 名前グラデーション</b>左下⚙️ → プロフィールで色とアニメーション</div>
+   <div><b>🖼️ アイコンフレーム</b>ねこみみ・クラウン・レインボーなど12種</div>
+   <div><b>🎨 背景カスタム</b>⚙️ → 外観・背景で自分の画像も使える</div>
+  </div></div></div>
+  <div class="modal-foot" style="justify-content:center">
+   <button class="btn" data-action="welcome-close" style="padding:12px 34px;font-size:16px">はじめる 🎉</button></div>`);
+}
