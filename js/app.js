@@ -1531,6 +1531,7 @@ function sendCurrent(){
  ta.value="";
  if(text.startsWith("/")){if(slash(text))return}
  pushMessage(text,myId(),ui.effect?{effect:ui.effect}:{}); if(ui.effect==="confetti")confetti(); ui.effect=""; maybeReply();
+ requestAnimationFrame(()=>$("#composer")?.focus());
 }
 function slash(text){
  const [cmd,...rest]=text.slice(1).split(/\s+/); const arg=rest.join(" ");
