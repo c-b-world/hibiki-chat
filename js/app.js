@@ -487,7 +487,7 @@ function composerHTML(placeholder){
   <button class="comp-btn" data-action="effect" title="メッセージエフェクト">${icon("wand",21)}</button>
   <button class="comp-btn send" data-action="send" title="送信">${icon("send",19)}</button>
  </div>
- <div class="slash-hint">Enterで送信 ・ Shift+Enterで改行 ・ /help でコマンド ・ **太字** *斜体* ||ネタバレ|| #部屋名 @メンション</div></div>`}
+ <div class="slash-hint">Enterで送信 ・ Shift+Enterで改行 ・ /help でコマンド ・ Ctrl+/ でショートカット ・ **太字** *斜体* ||ネタバレ|| #部屋名 @メンション</div></div>`}
 function renderMain(){
  const el=$("#main");
  const bg=state.settings.bgImage?`background-image:url(${state.settings.bgImage})`
