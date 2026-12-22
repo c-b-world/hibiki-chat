@@ -1058,7 +1058,7 @@ function serverSettingsModal(tab){
   ["管理",[["safety","安全設定"],["audit","監査ログ"],["automod","AutoMod"],["community","コミュニティ"],["template","サーバーテンプレート"],["insights","インサイト"]]]];
  let body="";
  if(t==="overview"){
- body=`<h3>サーバー概要</h3>
+ body=`<h3>サーバー概要</h3><div class="field"><label>識別ID</label><div style="display:flex;gap:8px;align-items:center"><code>${hibikiId("server",s.id)}</code><button class="btn gray" data-action="copy-hibiki-id" data-id="${s.id}" data-kind="server">コピー</button></div></div>
  <div class="field"><label>サーバー名</label><input type="text" id="ss-name" value="${esc(s.name)}" maxlength="40"></div>
  <div class="row2"><div class="field"><label>アイコン文字（1〜2文字）</label><input type="text" id="ss-icon" value="${esc(s.icon)}" maxlength="4"></div>
  <div class="field"><label>アイコン画像</label><input type="file" id="ss-icon-img" accept="image/*"></div></div>

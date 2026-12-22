@@ -543,3 +543,5 @@ body.theme-light .popover{background:#fff}
 .chan-link{cursor:pointer}
 .msg-meta{display:flex;align-items:center;gap:8px;min-height:40px;line-height:1.2}
 .msg-author{display:inline-flex;align-items:center}
+.msg .avatar-col{position:absolute;left:16px;top:2px;width:40px;height:40px}
+.msg .avatar-col button{padding:0;display:block}
