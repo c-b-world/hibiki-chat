@@ -649,3 +649,47 @@ input[type=file]::file-selector-button{background:#4e5058;color:#fff;border:0;bo
 .msg{margin-top:calc(17px * var(--msg-spacing,1))}
 .msg.grouped{margin-top:0}
 body.underline-links .msg-text a{text-decoration:underline}
+
+/* ---------- v17 デザイン刷新 ---------- */
+*{scrollbar-width:thin;scrollbar-color:#1a1b1e transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#1a1b1e;border-radius:4px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+.app{display:flex;height:100dvh;width:100vw;overflow:hidden}
+.rail{width:72px;flex:none}
+.sidebar{width:240px;flex:none;min-width:0}
+.main{flex:1;min-width:0}
+.members{width:240px;flex:none}
+.user-panel{height:52px;padding:0 8px;display:flex;align-items:center;gap:2px;overflow:hidden}
+.user-panel .uname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
+.user-panel .ustatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
+.frame-deco{inset:auto;right:-2px;top:-2px;font-size:14px}
+.avatar{overflow:visible}
+.chan .cname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.chan .coin,.chan .free-tag{margin-left:auto;flex:none}
+.chat-head{gap:8px}
+.chat-head .topic{border-left:1px solid #3f4147;padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head-search{width:160px}
+.head-search:focus{width:220px}
+.onboard,.checklist{max-width:760px;width:100%}
+.friend-row{max-width:900px}
+.friends{padding:20px 24px}
+.settings-nav{align-items:stretch;padding:60px 20px 60px calc(50vw - 520px)}
+@media(max-width:1100px){.settings-nav{padding:60px 16px}}
+.settings-nav .sn-head{text-align:left;align-self:auto;width:auto;padding:18px 10px 6px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--faint);text-transform:uppercase}
+.settings-nav button{text-align:left;width:100%}
+.settings-main{padding:60px 40px;max-width:820px}
+.preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.preset{height:44px;border-radius:6px;font-weight:600}
+.emoji-pop{max-height:min(480px,80dvh);overflow-y:auto;width:424px;max-width:calc(100vw - 24px)}
+.gif-grid button{display:grid;place-items:center;text-align:center}
+.voice-grid{grid-template-columns:repeat(auto-fit,minmax(260px,420px));justify-content:center;align-content:center;flex:1}
+.voice-tile{aspect-ratio:16/10}
+.profile-pop{width:340px;max-width:calc(100vw - 24px)}
+.comp-btn{width:40px;height:40px;display:grid;place-items:center;border-radius:6px;flex:none}
+.comp-btn:hover{background:#404249}
+.reaction{min-height:28px;display:inline-flex;align-items:center;gap:6px}
+.empty{padding:48px 20px;text-align:center;color:var(--faint)}
+.switch-row{align-items:center}
+input[type="color"]{width:56px;height:36px;padding:2px;border:0;border-radius:6px;background:#1e1f22;cursor:pointer}
+input[type="file"]{color:var(--muted);font-size:13px}

@@ -546,7 +546,7 @@ function renderMain(){
   ${c.type==="announce"?`<button class="btn" data-action="follow-announce" style="padding:5px 12px">フォロー</button>`:""}
   <button class="icon-btn" data-action="pins" title="ピン留め">${icon("pin",18)}</button>
   <button class="icon-btn" data-action="toggle-members" title="メンバーリスト">${icon("users",19)}</button>
-  <input class="head-search" placeholder="検索（from:名前 has:image）" data-input="search" value="${esc(ui.search)}">
+  <input class="head-search" placeholder="検索" title="from:名前 has:image has:link has:pin が使えます" data-input="search" value="${esc(ui.search)}">
   </div></div>
  ${ui.search?`<div class="search-banner">「${esc(ui.search)}」の検索結果：${shown.length}件
   <button class="btn ghost" data-action="clear-search" style="margin-left:auto;padding:2px 8px">クリア</button></div>`:""}
@@ -619,8 +619,8 @@ const BOTS=[
  {id:"bot_weather",name:"防災 Bot",emoji:"bolt",desc:"地震・津波・天気を通知（NEiN連携想定）",color:"#00a8fc"},
 ];
 function renderSpecial(el,bgDiv){
- const head=(icon,title)=>`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
- <span class="hash">${icon}</span><h1>${title}</h1>
+ const head=(ic,title)=>`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
+ <span class="hash">${icon(ic,22)}</span><h1>${title}</h1>
  <div class="head-actions"><span class="coin">${icon("coin",15)} ${state.coins}</span></div></div>`;
  if(state.view==="premium"){
   const rows=[
