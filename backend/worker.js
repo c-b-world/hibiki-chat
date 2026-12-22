@@ -1,0 +1,442 @@
+// Hibiki backend — Cloudflare Workers + D1 + Durable Objects
+// Auth / servers / channels / messages / realtime broadcast / WebRTC voice signaling
+const enc = new TextEncoder();
+const uid = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+const now = () => Date.now();
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const b64uDec = (s) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    },
+  });
+}
+const err = (msg, status = 400) => json({ error: msg }, status);
+
+async function hashPass(password, salt) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
+  return b64u(bits);
+}
+async function sign(env, payload) {
+  const body = b64u(enc.encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(body));
+  return body + "." + b64u(sig);
+}
+async function verify(env, token) {
+  if (!token || !token.includes(".")) return null;
+  const [body, sig] = token.split(".");
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("HMAC", key, b64uDec(sig), enc.encode(body)).catch(() => false);
+  if (!ok) return null;
+  const payload = JSON.parse(new TextDecoder().decode(b64uDec(body)));
+  if (payload.exp < now()) return null;
+  return payload;
+}
+async function authUser(req, env) {
+  const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+  const payload = await verify(env, token);
+  if (!payload) return null;
+  return env.DB.prepare("SELECT * FROM users WHERE id=?").bind(payload.sub).first();
+}
+function publicUser(u) {
+  let profile = {};
+  try { profile = JSON.parse(u.profile || "{}"); } catch {}
+  return {
+    id: u.id, name: u.display_name, username: u.username,
+    emoji: "", avatar: profile.avatar || "", color: profile.color || "#5865f2",
+    frame: profile.frame || "galaxy", grad: profile.grad || ["#00e5ff", "#a855f7"],
+    gradAnim: profile.gradAnim !== false, glow: !!profile.glow, badges: profile.badges || [],
+    status: "online", statusText: profile.statusText || "", bio: profile.bio || "",
+    banner: profile.banner || "linear-gradient(135deg,#302b63,#ff3d77)",
+    bannerImg: profile.bannerImg || "", activity: profile.activity || "",
+    nameplate: profile.nameplate || "", effect: profile.effect || "",
+    bot: u.username === "hibiki_bot",
+  };
+}
+async function ensureSeed(env) {
+  const existing = await env.DB.prepare("SELECT id FROM servers LIMIT 1").first();
+  if (existing) return;
+  const botId = "hibiki_bot";
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO users(id,username,display_name,pass_hash,salt,profile,created_at) VALUES(?,?,?,?,?,?,?)"
+  ).bind(botId, "hibiki_bot", "Hibiki Bot", "-", "-", JSON.stringify({ frame: "rainbow", statusText: "/help" }), now()).run();
+  const sid = uid();
+  await env.DB.prepare("INSERT INTO servers(id,name,icon,grad,banner,owner_id,invite,created_at) VALUES(?,?,?,?,?,?,?,?)")
+    .bind(sid, "Hibiki 公式", "H", JSON.stringify(["#5865f2", "#ec4899"]),
+      "linear-gradient(135deg,#302b63,#ff3d77)", botId, "hibiki", now()).run();
+  const chans = [["雑談", "text", "なんでもどうぞ", "テキストチャンネル"],
+    ["お知らせ", "announce", "大事なお知らせ", "テキストチャンネル"],
+    ["開発ログ", "text", "作ったものを貼る場所", "テキストチャンネル"],
+    ["ボカロ", "text", "今日の一曲", "趣味"], ["ゲーム", "text", "音ゲー・Roblox", "趣味"],
+    ["ホラー", "text", "アナログホラー / Backrooms", "趣味"],
+    ["ロビー", "voice", "", "ボイスチャンネル"], ["作業通話", "voice", "", "ボイスチャンネル"]];
+  let firstChan = null;
+  for (let i = 0; i < chans.length; i++) {
+    const cid = uid(); if (!firstChan) firstChan = cid;
+    await env.DB.prepare("INSERT INTO channels(id,server_id,name,type,topic,category,position) VALUES(?,?,?,?,?,?,?)")
+      .bind(cid, sid, chans[i][0], chans[i][1], chans[i][2], chans[i][3], i).run();
+  }
+  await env.DB.prepare(
+    "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at,pinned) VALUES(?,?,?,?,?,?,?,1)"
+  ).bind(uid(), firstChan, botId,
+    "Hibikiへようこそ。これは本物のバックエンドに接続されています。別の端末やブラウザで同じアカウントにログインすると、メッセージがリアルタイムで同期されます。ボイスチャンネルでは実際に通話できます。",
+    "{}", "[]", now()).run();
+}
+async function broadcast(env, event) {
+  const stub = env.ROOM.get(env.ROOM.idFromName("global"));
+  await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify(event) }).catch(() => {});
+}
+async function isMember(env, serverId, userId) {
+  return !!(await env.DB.prepare("SELECT 1 FROM members WHERE server_id=? AND user_id=?").bind(serverId, userId).first());
+}
+function msgRow(m) {
+  return {
+    id: m.id, author: m.author_id, text: m.text, time: m.created_at,
+    replyTo: m.reply_to || undefined, pinned: !!m.pinned, edited: !!m.edited,
+    reactions: JSON.parse(m.reactions || "{}"), thread: JSON.parse(m.thread || "[]"),
+    title: m.title || undefined, sticker: m.sticker || undefined,
+    image: m.image || undefined, effect: m.effect || undefined,
+    poll: m.poll ? JSON.parse(m.poll) : undefined,
+  };
+}
+
+export class HibikiRoom {
+  constructor(state) { this.state = state; }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/broadcast") {
+      const event = await req.text();
+      for (const ws of this.state.getWebSockets()) { try { ws.send(event); } catch {} }
+      return new Response("ok");
+    }
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    const info = {
+      userId: req.headers.get("x-user-id"), name: req.headers.get("x-user-name") || "",
+      voiceChannel: null,
+    };
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment(info);
+    this.sendPresence();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  peers() {
+    return this.state.getWebSockets().map((ws) => ({ ws, info: ws.deserializeAttachment() || {} }));
+  }
+  sendPresence() {
+    const online = [...new Set(this.peers().map((p) => p.info.userId).filter(Boolean))];
+    const voice = this.peers().filter((p) => p.info.voiceChannel)
+      .map((p) => ({ userId: p.info.userId, name: p.info.name, channelId: p.info.voiceChannel }));
+    const msg = JSON.stringify({ type: "presence", online, voice });
+    for (const { ws } of this.peers()) { try { ws.send(msg); } catch {} }
+  }
+  async webSocketMessage(ws, raw) {
+    let data; try { data = JSON.parse(raw); } catch { return; }
+    const info = ws.deserializeAttachment() || {};
+    data.from = info.userId; data.fromName = info.name;
+    if (data.type === "voice-join") { info.voiceChannel = data.channelId; ws.serializeAttachment(info); this.sendPresence(); }
+    if (data.type === "voice-leave") { info.voiceChannel = null; ws.serializeAttachment(info); this.sendPresence(); }
+    // relay: typing + WebRTC signaling (offer/answer/ice/voice-*)
+    for (const peer of this.peers()) {
+      if (peer.ws === ws) continue;
+      if (data.to && peer.info.userId !== data.to) continue;
+      try { peer.ws.send(JSON.stringify(data)); } catch {}
+    }
+  }
+  async webSocketClose(ws) {
+    const info = ws.deserializeAttachment() || {};
+    if (info.voiceChannel) {
+      const msg = JSON.stringify({ type: "voice-leave", from: info.userId, channelId: info.voiceChannel });
+      for (const peer of this.peers()) { if (peer.ws !== ws) { try { peer.ws.send(msg); } catch {} } }
+    }
+    this.sendPresence();
+  }
+  async webSocketError() { this.sendPresence(); }
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const path = url.pathname;
+    if (req.method === "OPTIONS") return json({});
+    if (path === "/" || path === "/api/health") {
+      return json({ ok: true, service: "hibiki-backend", site: "https://c-b-world.github.io/hibiki-chat/" });
+    }
+    await ensureSeed(env);
+    const body = req.method === "GET" ? {} : await req.json().catch(() => ({}));
+
+    if (path === "/api/register" && req.method === "POST") {
+      const username = String(body.username || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const displayName = String(body.displayName || username).trim().slice(0, 32);
+      if (!/^[a-z0-9_]{3,24}$/.test(username)) return err("ユーザー名は英数字と_で3〜24文字にしてください");
+      if (password.length < 6) return err("パスワードは6文字以上にしてください");
+      const taken = await env.DB.prepare("SELECT id FROM users WHERE username=?").bind(username).first();
+      if (taken) return err("そのユーザー名は使われています", 409);
+      const id = uid(), salt = uid();
+      await env.DB.prepare("INSERT INTO users(id,username,display_name,pass_hash,salt,profile,created_at) VALUES(?,?,?,?,?,?,?)")
+        .bind(id, username, displayName, await hashPass(password, salt), salt, "{}", now()).run();
+      // join official server automatically
+      const official = await env.DB.prepare("SELECT id FROM servers WHERE invite='hibiki'").first();
+      if (official) await env.DB.prepare("INSERT OR IGNORE INTO members(server_id,user_id,role) VALUES(?,?,?)")
+        .bind(official.id, id, "member").run();
+      const token = await sign(env, { sub: id, exp: now() + 30 * 864e5 });
+      return json({ token, user: publicUser(await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first()) });
+    }
+    if (path === "/api/login" && req.method === "POST") {
+      const username = String(body.username || "").trim().toLowerCase();
+      const u = await env.DB.prepare("SELECT * FROM users WHERE username=?").bind(username).first();
+      if (!u || (await hashPass(String(body.password || ""), u.salt)) !== u.pass_hash) {
+        return err("ユーザー名かパスワードが違います", 401);
+      }
+      const token = await sign(env, { sub: u.id, exp: now() + 30 * 864e5 });
+      return json({ token, user: publicUser(u) });
+    }
+
+    const me = await authUser(req, env);
+    if (!me) return err("ログインが必要です", 401);
+
+    if (path === "/api/ws") {
+      const stub = env.ROOM.get(env.ROOM.idFromName("global"));
+      const headers = new Headers(req.headers);
+      headers.set("x-user-id", me.id);
+      headers.set("x-user-name", me.display_name);
+      return stub.fetch(new Request(req.url, { headers }));
+    }
+    if (path === "/api/bootstrap" && req.method === "GET") {
+      const serverRows = (await env.DB.prepare(
+        `SELECT s.* FROM servers s JOIN members m ON m.server_id=s.id WHERE m.user_id=? ORDER BY s.created_at`
+      ).bind(me.id).all()).results;
+      const servers = [];
+      const userIds = new Set([me.id]);
+      for (const s of serverRows) {
+        const chans = (await env.DB.prepare(
+          "SELECT * FROM channels WHERE server_id=? ORDER BY position").bind(s.id).all()).results;
+        const members = (await env.DB.prepare(
+          "SELECT user_id, role FROM members WHERE server_id=?").bind(s.id).all()).results;
+        members.forEach((m) => userIds.add(m.user_id));
+        const cats = [];
+        for (const c of chans) {
+          let cat = cats.find((x) => x.name === c.category);
+          if (!cat) { cat = { id: "cat-" + c.category, name: c.category, channels: [] }; cats.push(cat); }
+          cat.channels.push({ id: c.id, name: c.name, type: c.type, topic: c.topic || "", unread: 0 });
+        }
+        const memberRoles = {};
+        members.forEach((m) => { memberRoles[m.user_id] = m.role === "admin" ? ["r1"] : []; });
+        servers.push({
+          id: s.id, name: s.name, icon: s.icon, grad: JSON.parse(s.grad || '["#5865f2","#ec4899"]'),
+          banner: s.banner || "linear-gradient(135deg,#302b63,#ff3d77)", bannerImg: s.banner_img || "",
+          iconImg: s.icon_img || "", invite: s.invite, owner: s.owner_id, boost: s.boost || 0,
+          roles: [{ id: "r1", name: "管理者", color: "#f23f43", grad: ["#ff512f", "#dd2476"] }],
+          memberRoles, categories: cats,
+          emojis: JSON.parse(s.emojis || "[]"), audit: [], events: [], invites: [{ code: s.invite, uses: 0, max: 0 }],
+          webhooks: [], automod: JSON.parse(s.automod || "[]"), bans: [],
+        });
+      }
+      const chanIds = servers.flatMap((s) => s.categories.flatMap((c) => c.channels.map((x) => x.id)));
+      const messages = {};
+      if (chanIds.length) {
+        const rows = (await env.DB.prepare(
+          `SELECT * FROM messages WHERE channel_id IN (${chanIds.map(() => "?").join(",")})
+           ORDER BY created_at DESC LIMIT 800`).bind(...chanIds).all()).results.reverse();
+        for (const m of rows) { (messages[m.channel_id] = messages[m.channel_id] || []).push(msgRow(m)); userIds.add(m.author_id); }
+      }
+      const dmRows = (await env.DB.prepare(
+        "SELECT * FROM messages WHERE channel_id LIKE ? ORDER BY created_at DESC LIMIT 300"
+      ).bind(`dm:%${me.id}%`).all()).results.reverse();
+      const dms = {};
+      for (const m of dmRows) {
+        const other = m.channel_id.split(":").find((x) => x !== "dm" && x !== me.id);
+        if (!other) continue;
+        (dms[other] = dms[other] || []).push(msgRow(m)); userIds.add(other); userIds.add(m.author_id);
+      }
+      const users = {};
+      if (userIds.size) {
+        const rows = (await env.DB.prepare(
+          `SELECT * FROM users WHERE id IN (${[...userIds].map(() => "?").join(",")})`
+        ).bind(...userIds).all()).results;
+        for (const u of rows) users[u.id] = publicUser(u);
+      }
+      users[me.id] = publicUser(me);
+      // frontend expects own user under key "me" as well as real id
+      return json({ me: publicUser(me), users, servers, messages, dms });
+    }
+    if (path === "/api/me" && req.method === "PATCH") {
+      const profile = { ...(JSON.parse(me.profile || "{}")), ...(body.profile || {}) };
+      await env.DB.prepare("UPDATE users SET display_name=?, profile=? WHERE id=?")
+        .bind(String(body.displayName || me.display_name).slice(0, 32), JSON.stringify(profile), me.id).run();
+      const u = publicUser(await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(me.id).first());
+      await broadcast(env, { type: "user-update", user: u });
+      return json({ user: u });
+    }
+    if (path === "/api/servers" && req.method === "POST") {
+      const name = String(body.name || "").trim().slice(0, 40);
+      if (!name) return err("サーバー名が必要です");
+      const sid = uid();
+      const invite = uid().slice(0, 8);
+      await env.DB.prepare("INSERT INTO servers(id,name,icon,grad,banner,owner_id,invite,created_at) VALUES(?,?,?,?,?,?,?,?)")
+        .bind(sid, name, String(body.icon || name.slice(0, 1)).slice(0, 4),
+          JSON.stringify(body.grad || ["#5865f2", "#ec4899"]),
+          `linear-gradient(135deg,${(body.grad || ["#5865f2"])[0]},${(body.grad || ["", "#ec4899"])[1]})`,
+          me.id, invite, now()).run();
+      await env.DB.prepare("INSERT INTO members(server_id,user_id,role) VALUES(?,?,?)").bind(sid, me.id, "admin").run();
+      const chans = [["雑談", "text", "ようこそ", "テキストチャンネル"],
+        ["お知らせ", "announce", "", "テキストチャンネル"], ["ロビー", "voice", "", "ボイスチャンネル"]];
+      for (let i = 0; i < chans.length; i++) {
+        await env.DB.prepare("INSERT INTO channels(id,server_id,name,type,topic,category,position) VALUES(?,?,?,?,?,?,?)")
+          .bind(uid(), sid, chans[i][0], chans[i][1], chans[i][2], chans[i][3], i).run();
+      }
+      return json({ id: sid, invite });
+    }
+    if (path === "/api/servers/join" && req.method === "POST") {
+      const s = await env.DB.prepare("SELECT * FROM servers WHERE invite=?").bind(String(body.code || "").trim()).first();
+      if (!s) return err("招待コードが見つかりません", 404);
+      await env.DB.prepare("INSERT OR IGNORE INTO members(server_id,user_id,role) VALUES(?,?,?)")
+        .bind(s.id, me.id, "member").run();
+      await broadcast(env, { type: "member-join", serverId: s.id, user: publicUser(me) });
+      return json({ id: s.id });
+    }
+    const serverMatch = path.match(/^\/api\/servers\/([\w-]+)$/);
+    if (serverMatch && req.method === "DELETE") {
+      const s = await env.DB.prepare("SELECT * FROM servers WHERE id=?").bind(serverMatch[1]).first();
+      if (!s || s.owner_id !== me.id) return err("オーナーのみ削除できます", 403);
+      const chans = (await env.DB.prepare("SELECT id FROM channels WHERE server_id=?").bind(s.id).all()).results;
+      for (const c of chans) await env.DB.prepare("DELETE FROM messages WHERE channel_id=?").bind(c.id).run();
+      await env.DB.prepare("DELETE FROM channels WHERE server_id=?").bind(s.id).run();
+      await env.DB.prepare("DELETE FROM members WHERE server_id=?").bind(s.id).run();
+      await env.DB.prepare("DELETE FROM servers WHERE id=?").bind(s.id).run();
+      return json({ ok: true });
+    }
+    if (serverMatch && req.method === "PATCH") {
+      const s = await env.DB.prepare("SELECT * FROM servers WHERE id=?").bind(serverMatch[1]).first();
+      if (!s || !(await isMember(env, s.id, me.id))) return err("権限がありません", 403);
+      await env.DB.prepare("UPDATE servers SET name=?, icon=?, banner=?, banner_img=?, icon_img=?, automod=?, emojis=?, boost=? WHERE id=?")
+        .bind(String(body.name || s.name).slice(0, 40), String(body.icon || s.icon).slice(0, 4),
+          body.banner ?? s.banner, body.bannerImg ?? s.banner_img, body.iconImg ?? s.icon_img,
+          body.automod ? JSON.stringify(body.automod) : s.automod,
+          body.emojis ? JSON.stringify(body.emojis) : s.emojis,
+          body.boost ?? s.boost ?? 0, s.id).run();
+      await broadcast(env, { type: "server-update", serverId: s.id });
+      return json({ ok: true });
+    }
+    if (path === "/api/channels" && req.method === "POST") {
+      if (!(await isMember(env, body.serverId, me.id))) return err("権限がありません", 403);
+      const cid = uid();
+      const pos = await env.DB.prepare("SELECT COUNT(*) AS n FROM channels WHERE server_id=?").bind(body.serverId).first();
+      await env.DB.prepare("INSERT INTO channels(id,server_id,name,type,topic,category,position) VALUES(?,?,?,?,?,?,?)")
+        .bind(cid, body.serverId, String(body.name || "channel").slice(0, 40),
+          ["text", "announce", "voice", "forum"].includes(body.type) ? body.type : "text",
+          String(body.topic || "").slice(0, 200), String(body.category || "テキストチャンネル").slice(0, 40),
+          pos.n).run();
+      await broadcast(env, { type: "channel-create", serverId: body.serverId });
+      return json({ id: cid });
+    }
+    const chanMatch = path.match(/^\/api\/channels\/([\w-]+)$/);
+    if (chanMatch && (req.method === "PATCH" || req.method === "DELETE")) {
+      const c = await env.DB.prepare("SELECT * FROM channels WHERE id=?").bind(chanMatch[1]).first();
+      if (!c || !(await isMember(env, c.server_id, me.id))) return err("権限がありません", 403);
+      if (req.method === "DELETE") {
+        await env.DB.prepare("DELETE FROM messages WHERE channel_id=?").bind(c.id).run();
+        await env.DB.prepare("DELETE FROM channels WHERE id=?").bind(c.id).run();
+      } else {
+        await env.DB.prepare("UPDATE channels SET name=?, type=?, topic=? WHERE id=?")
+          .bind(String(body.name || c.name).slice(0, 40), body.type || c.type,
+            String(body.topic ?? c.topic).slice(0, 200), c.id).run();
+      }
+      await broadcast(env, { type: "channel-update", serverId: c.server_id });
+      return json({ ok: true });
+    }
+    if (path === "/api/messages" && req.method === "POST") {
+      const channelId = String(body.channelId || "");
+      let serverId = null;
+      if (channelId.startsWith("dm:")) {
+        if (!channelId.split(":").includes(me.id)) return err("権限がありません", 403);
+      } else {
+        const c = await env.DB.prepare("SELECT * FROM channels WHERE id=?").bind(channelId).first();
+        if (!c || !(await isMember(env, c.server_id, me.id))) return err("権限がありません", 403);
+        serverId = c.server_id;
+      }
+      const text = String(body.text || "").slice(0, 4000);
+      if (!text && !body.sticker && !body.image && !body.poll) return err("空のメッセージです");
+      const id = uid();
+      const image = body.image && String(body.image).length < 900000 ? String(body.image) : null;
+      await env.DB.prepare(
+        `INSERT INTO messages(id,channel_id,author_id,text,reply_to,reactions,thread,title,sticker,image,effect,poll,created_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`
+      ).bind(id, channelId, me.id, text, body.replyTo || null, "{}", "[]",
+        body.title || null, body.sticker || null, image, body.effect || null,
+        body.poll ? JSON.stringify(body.poll) : null, now()).run();
+      const row = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(id).first();
+      const message = msgRow(row);
+      await broadcast(env, { type: "message", channelId, serverId, message, author: publicUser(me) });
+      return json({ message });
+    }
+    const msgMatch = path.match(/^\/api\/messages\/([\w-]+)(\/(react|thread|vote))?$/);
+    if (msgMatch) {
+      const m = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(msgMatch[1]).first();
+      if (!m) return err("メッセージがありません", 404);
+      const action = msgMatch[3];
+      if (action === "react" && req.method === "POST") {
+        const reactions = JSON.parse(m.reactions || "{}");
+        const key = String(body.emoji || "heart").slice(0, 24);
+        reactions[key] = reactions[key] || [];
+        const i = reactions[key].indexOf(me.id);
+        if (i >= 0) reactions[key].splice(i, 1); else reactions[key].push(me.id);
+        await env.DB.prepare("UPDATE messages SET reactions=? WHERE id=?").bind(JSON.stringify(reactions), m.id).run();
+        await broadcast(env, { type: "message-update", channelId: m.channel_id, message: { ...msgRow(m), reactions } });
+        return json({ reactions });
+      }
+      if (action === "thread" && req.method === "POST") {
+        const thread = JSON.parse(m.thread || "[]");
+        thread.push({ id: uid(), author: me.id, text: String(body.text || "").slice(0, 2000), time: now() });
+        await env.DB.prepare("UPDATE messages SET thread=? WHERE id=?").bind(JSON.stringify(thread), m.id).run();
+        await broadcast(env, { type: "message-update", channelId: m.channel_id, message: { ...msgRow(m), thread }, author: publicUser(me) });
+        return json({ thread });
+      }
+      if (action === "vote" && req.method === "POST") {
+        const poll = JSON.parse(m.poll || "null");
+        if (!poll) return err("投票ではありません");
+        poll.options.forEach((o) => { o.votes = o.votes.filter((v) => v !== me.id); });
+        if (poll.options[body.idx]) poll.options[body.idx].votes.push(me.id);
+        await env.DB.prepare("UPDATE messages SET poll=? WHERE id=?").bind(JSON.stringify(poll), m.id).run();
+        await broadcast(env, { type: "message-update", channelId: m.channel_id, message: { ...msgRow(m), poll } });
+        return json({ poll });
+      }
+      if (req.method === "PATCH") {
+        if (body.pinned !== undefined) {
+          await env.DB.prepare("UPDATE messages SET pinned=? WHERE id=?").bind(body.pinned ? 1 : 0, m.id).run();
+        } else {
+          if (m.author_id !== me.id) return err("自分のメッセージのみ編集できます", 403);
+          await env.DB.prepare("UPDATE messages SET text=?, edited=1 WHERE id=?")
+            .bind(String(body.text || "").slice(0, 4000), m.id).run();
+        }
+        const row = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(m.id).first();
+        await broadcast(env, { type: "message-update", channelId: m.channel_id, message: msgRow(row) });
+        return json({ message: msgRow(row) });
+      }
+      if (req.method === "DELETE") {
+        if (m.author_id !== me.id) return err("自分のメッセージのみ削除できます", 403);
+        await env.DB.prepare("DELETE FROM messages WHERE id=?").bind(m.id).run();
+        await broadcast(env, { type: "message-delete", channelId: m.channel_id, messageId: m.id });
+        return json({ ok: true });
+      }
+    }
+    if (path === "/api/users/search" && req.method === "GET") {
+      const q = "%" + (url.searchParams.get("q") || "") + "%";
+      const rows = (await env.DB.prepare(
+        "SELECT * FROM users WHERE username LIKE ? OR display_name LIKE ? LIMIT 20").bind(q, q).all()).results;
+      return json({ users: rows.map(publicUser) });
+    }
+    return err("not found", 404);
+  },
+};

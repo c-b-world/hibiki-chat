@@ -44,18 +44,28 @@ Discord風チャットサイト。複数サーバー経営、名前グラデー�
 - プロフィールエフェクト、ネームプレート、アクティビティ表示、サウンドボード
 - 通知／音声・ビデオ／アクセシビリティ設定、サーバーテンプレート書き出し
 
+### v3 バックエンド接続 + ボイス + 自作アイコン
+- **絵文字不使用**：全UIアイコンは自作SVG、アバター/サーバーアイコンは生成パターン画像、スタンプ・リアクションも自作SVG
+- **バックエンド接続済み**：Cloudflare Workers + D1 + Durable Objects（`backend/worker.js`）
+  - アカウント登録 / ログイン（PBKDF2 + HMACトークン）
+  - サーバー / チャンネル / メッセージ / DM / リアクション / スレッド / 投票をD1に保存
+  - WebSocketでリアルタイム配信、プレゼンス、入力中表示
+  - プロフィール（グラデーション・フレーム等）もサーバー保存
+  - API: https://hibiki.c-b-world.workers.dev/api/health
+- **ボイスチャット本物**：WebRTCメッシュ通話（シグナリングはDurable Object経由）
+  - マイク通話、ミュート / スピーカーミュート、カメラ、画面共有、発話インジケーター
+- デモモード（ローカル保存）も選択可能
+
 ## 現在の仕組み
 
-静的サイト（HTML/CSS/JS）で、データはブラウザの localStorage に保存されます。
-そのため現時点では「1人で触れる完成形デモ」です。
+フロントはGitHub Pages、バックエンドはCloudflare Workers（hibiki.c-b-world.workers.dev）です。オンライン時はD1に保存され複数端末で同期します。デモモードではlocalStorage保存です。
 
 ## 次のステップ（本物の複数人チャット化）
 
-1. Cloudflare Workers + Durable Objects（WebSocket）でリアルタイム配信
-2. D1 にユーザー / サーバー / チャンネル / メッセージを保存
-3. 認証（パスワード or Googleログイン）
-4. 画像アップロード（R2）、ボイス（LiveKit）
-5. Bot / Webhook API
+1. 画像アップロードのR2化（現在は小さい画像のみDB保存）
+2. Googleログイン、パスワード再設定
+3. Bot / Webhook APIの公開、スラッシュコマンド連携
+4. ボイスの大人数対応（SFU / LiveKit）
 
 ## 開発
 

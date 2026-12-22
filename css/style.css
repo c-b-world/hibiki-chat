@@ -355,3 +355,17 @@ body.theme-light .activity-box{background:#e3e5e8}
 .insight-bars i{flex:1;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#00c6ff,#5865f2);min-height:8px}
 .folder-btn{background:var(--chat);color:var(--accent);font-size:18px}
 @media(max-width:900px){.thread-panel{position:fixed;right:0;top:0;bottom:0;z-index:65;width:min(340px,92vw);box-shadow:var(--shadow)}}
+
+/* ---------- original SVG icons (no emoji) ---------- */
+.ic{display:inline-block;vertical-align:-4px;flex:none}
+.avatar{position:relative}
+.avatar .pat{position:absolute;inset:0;width:100%;height:100%}
+.avatar .initial{position:relative;z-index:1;text-shadow:0 1px 4px rgba(0,0,0,.45)}
+.rail-btn .initial{position:relative;z-index:1}
+.sticker svg{width:96px;height:96px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.35))}
+.reaction .ic{vertical-align:-3px}
+.emoji-grid button{color:var(--muted)} .emoji-grid button:hover{color:var(--text)}
+.online-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:6px}
+.auth-hero{text-align:center;padding:6px 0 2px}
+.auth-logo{width:76px;height:76px;margin:0 auto 12px;border-radius:22px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#5865f2,#ec4899);box-shadow:0 12px 30px rgba(88,101,242,.45)}
+.voice-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px}
