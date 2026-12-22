@@ -1,9 +1,9 @@
 // Hibiki backend — Cloudflare Workers + D1 + Durable Objects
 // Auth / servers / channels / messages / realtime broadcast / WebRTC voice signaling
 const enc = new TextEncoder();
-// Public OAuth client ID (same Google Cloud project as Backrooms Wiki;
+// Public OAuth client ID (dedicated Google Cloud project hibiki-518505;
 // authorized origin https://c-b-world.github.io covers this site).
-const GOOGLE_CLIENT_ID = "150025359170-gffe91eob3k36ugcqa49u2nj0obckinf.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID = "714773423268-lacmuq8079sqo192dtk3o7apdocpimm4.apps.googleusercontent.com";
 const uid = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 const now = () => Date.now();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");

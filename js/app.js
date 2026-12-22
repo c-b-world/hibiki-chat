@@ -1519,7 +1519,7 @@ function authModal(tab="login"){
  $("#auth-user")?.focus();
  initGoogleButton();
 }
-const GOOGLE_CLIENT_ID="150025359170-gffe91eob3k36ugcqa49u2nj0obckinf.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID="714773423268-lacmuq8079sqo192dtk3o7apdocpimm4.apps.googleusercontent.com";
 function initGoogleButton(tries=0){
  const el=$("#google-btn");if(!el)return;
  if(!window.google?.accounts?.id){
