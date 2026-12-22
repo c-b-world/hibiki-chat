@@ -276,7 +276,7 @@ function autocomplete(ta){
 function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;$("#toast-root").append(d);setTimeout(()=>d.remove(),2600)}
 
 /* ---------- 部品 ---------- */
-function gradStyle(u){if(!u.grad)return"";return `background-image:linear-gradient(90deg,${u.grad[0]},${u.grad[1]},${u.grad[0]})`}
+function gradStyle(u){if(!u.grad||!u.grad.length)return"";const cols=u.grad.slice(0,10);return `background-image:linear-gradient(90deg,${cols.join(",")},${cols[0]})`}
 function isPremium(){return !!(state.premiumUntil&&state.premiumUntil>Date.now())}
 function nameHTML(u,cls=""){const g=u.grad&&u.grad[0]!==u.grad[1];
  const disp=(u.id===myId()&&state.serverNick&&server()&&state.serverNick[server().id])||u.name;
@@ -1340,7 +1340,10 @@ function settingsModal(tab){
  </div>
  <div style="display:flex;gap:10px;align-items:center;margin-top:12px">
   <span style="color:var(--muted);font-size:13px">カスタム</span>
-  <input type="color" id="pf-g1" value="${u.grad[0]}"><span></span><input type="color" id="pf-g2" value="${u.grad[1]}">
+  ${u.grad.map((c,i)=>`<input type="color" id="pf-g${i}" value="${c}">`).join("")}
+  ${u.grad.length<10?`<button class="btn gray" data-action="grad-add">＋色追加</button>`:""}
+  ${u.grad.length>2?`<button class="btn gray" data-action="grad-remove">−色削除</button>`:""}
+  <span style="color:var(--muted);font-size:12px">${u.grad.length}/10色</span>
   <span style="font-size:18px">${nameHTML(u)}</span></div>
  <div class="switch-row"><div class="sl">グラデーションを流す<small>名前の色がアニメーションします</small></div>
   <button class="switch ${u.gradAnim?"on":""}" data-action="toggle-grad-anim"></button></div></div>
@@ -1745,6 +1748,10 @@ document.addEventListener("click",e=>{
  /* 設定 */
  case "set-frame":me().frame=id;save();render();syncProfile();settingsModal("profile");break;
  case "set-grad":me().grad=[t.dataset.a,t.dataset.b];save();render();syncProfile();settingsModal("profile");break;
+ case "grad-add":{const u=me();if(u.grad.length<10)u.grad.push(u.grad[u.grad.length-1]);
+   save();syncProfile();settingsModal("profile");break}
+ case "grad-remove":{const u=me();if(u.grad.length>2)u.grad.pop();
+   save();syncProfile();settingsModal("profile");break}
  case "toggle-grad-anim":me().gradAnim=!me().gradAnim;save();render();syncProfile();settingsModal("profile");break;
  case "set-banner":me().banner=id;me().bannerImg="";save();render();syncProfile();settingsModal("profile");break;
  case "clear-avatar":me().avatar="";save();render();syncProfile();settingsModal("profile");break;
@@ -2115,7 +2122,7 @@ document.addEventListener("input",e=>{
    autocomplete(e.target);return}
  const u=me();
  const map={"pf-name":v=>u.name=v||u.name,"pf-username":v=>u.username=v,"pf-status-text":v=>u.statusText=v,
-  "pf-bio":v=>u.bio=v,"pf-pronouns":v=>u.pronouns=v,"pf-activity":v=>u.activity=v,"pf-theme1":v=>u.theme1=v,"pf-theme2":v=>u.theme2=v,"pf-emoji":v=>u.emoji=v,"pf-g1":v=>u.grad[0]=v,"pf-g2":v=>u.grad[1]=v};
+  "pf-bio":v=>u.bio=v,"pf-pronouns":v=>u.pronouns=v,"pf-activity":v=>u.activity=v,"pf-theme1":v=>u.theme1=v,"pf-theme2":v=>u.theme2=v,"pf-emoji":v=>u.emoji=v,"pf-g0":v=>u.grad[0]=v,"pf-g1":v=>u.grad[1]=v,"pf-g2":v=>u.grad[2]=v,"pf-g3":v=>u.grad[3]=v,"pf-g4":v=>u.grad[4]=v,"pf-g5":v=>u.grad[5]=v,"pf-g6":v=>u.grad[6]=v,"pf-g7":v=>u.grad[7]=v,"pf-g8":v=>u.grad[8]=v,"pf-g9":v=>u.grad[9]=v};
  if(map[id]){map[id](e.target.value);save();syncProfile();renderRail();renderSidebar();renderMain();renderMembers();
   if(id.startsWith("pf-g")){/* プレビューは次回開いた時に反映 */}}
  if(id==="switcher-q"){switcherModal(e.target.value);return}
@@ -2135,7 +2142,7 @@ document.addEventListener("change",e=>{
  if(id==="voice-quality"){state.settings.voiceQuality=e.target.value;save();toast("画質を設定しました")}
  if(id==="forum-sort"){ui.forumSort=e.target.value;renderMain()}
  if(id==="pf-status"){u.status=e.target.value;save();render()}
- if(id==="pf-g1"||id==="pf-g2"){settingsModal("profile")}
+ if(/^pf-g\d$/.test(id)){settingsModal("profile")}
  if(id==="pf-avatar")readImage(e.target.files[0],512,d=>{u.avatar=d;save();render();syncProfile();settingsModal("profile")});
  if(id==="pf-banner-img")readImage(e.target.files[0],1200,d=>{u.bannerImg=d;save();render();syncProfile();settingsModal("profile")});
  if(id==="bg-img")readImage(e.target.files[0],1600,d=>{state.settings.bgImage=d;save();render();settingsModal("appearance")});
