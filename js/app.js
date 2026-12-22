@@ -612,7 +612,7 @@ function renderMembers(){
   const r=(s.roles||[]).find(r=>(r.hoist||r.id==='r-hibikicchi')&&(s.memberRoles[id]||[]).includes(r.id));
   const key=r?((r.icon?r.icon+" ":"")+r.name):(u&&u.status==="offline"?"オフライン":"オンライン");
   if(!grouped.has(key))grouped.set(key,[]); grouped.get(key).push(id)});
- el.innerHTML=[...grouped.entries()].sort((a,b)=>(a[0]==='ひびきっち'?-1:b[0]==='ひびきっち'?1:0)).map(([role,members])=>`
+ el.innerHTML=[...grouped.entries()].sort((a,b)=>(a[0].includes('ひびきっち')?-1:b[0].includes('ひびきっち')?1:0)).map(([role,members])=>`
  <div class="role-head">${esc(role)} — ${members.length}</div>
  ${members.map(id=>{const u=state.users[id];if(!u)return"";return `
   <button class="member ${u.status==="offline"?"offline":""} ${u.nameplate?"nameplate":""}" ${u.nameplate?`style="background:${u.nameplate}"`:""} data-action="profile" data-id="${id}">
