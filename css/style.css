@@ -491,3 +491,6 @@ body.theme-ocean{--panel:#0a1a2f;--deep:#081426;--pop:#060f1d;--text:#e8f4ff;--m
 .msg-text{color:var(--text)}
 body.theme-light .chan.active,body.theme-light .dm-item.active{color:var(--text)}
 .emoji-scroll{max-height:340px;overflow-y:auto}
+.rail-btn{display:flex;align-items:center;justify-content:center;padding:0}
+.rail-btn svg{margin:0 auto;flex:none}
+.rail-btn .initial{display:grid;place-items:center;text-align:center}
