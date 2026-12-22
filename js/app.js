@@ -214,7 +214,7 @@ const myId=()=>state.myId||"me";
 const me=()=>state.users[myId()];
 const server=()=>state.servers.find(s=>s.id===state.activeServer);
 function allChannels(s){return s?s.categories.flatMap(c=>c.channels):[]}
-function channel(){const s=server();return allChannels(s).find(c=>c.id===state.activeChannel)}
+function channel(){const s=server();if(!s)return null;return allChannels(s).find(c=>c.id===state.activeChannel)||allChannels(s).find(c=>c.type==="text")||allChannels(s)[0]}
 function coinPop(){
  const el=document.createElement("div");el.textContent="+1 コイン";
  el.style.cssText="position:fixed;right:22px;bottom:92px;z-index:400;background:#f0b232;color:#111;"

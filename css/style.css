@@ -457,3 +457,12 @@ body.compact .msg .avatar-wrap{display:none}
  .settings-nav button{width:auto;white-space:nowrap;flex:none}
  .settings-close{top:12px;right:12px}
 }
+.frame-rainbow{background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));border:0}
+.main{min-height:0}
+.shop-grid{overflow-y:auto}
+@media(max-width:900px){
+ .settings-nav{padding-right:64px}
+ .settings-close span{display:none}
+}
