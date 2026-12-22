@@ -1578,7 +1578,7 @@ document.addEventListener("click",e=>{
    <button data-action="move-server" data-id="${s.id}" data-dir="-1"> サーバーを上へ</button>
    <button data-action="move-server" data-id="${s.id}" data-dir="1"> サーバーを下へ</button>
    <button class="danger" data-action="delete-server"> サーバーを削除</button>`);break}
- case "invite":navigator.clipboard?.writeText(s.invite);toast("招待コード「"+s.invite+"」をコピーしました");closePopover();break;
+ case "invite":closePopover();navigator.clipboard?.writeText(s.invite);toast("招待コード「"+s.invite+"」をコピーしました");closePopover();break;
  case "server-settings":closePopover();serverSettingsModal();break;
  case "add-category":{const name=prompt("カテゴリ名");if(name){s.categories.push({id:uid(),name,channels:[]});save();render()}closePopover();break}
  case "add-channel":e.stopPropagation();closePopover();channelModal(id);break;
@@ -1743,7 +1743,7 @@ document.addEventListener("click",e=>{
    iconImg:s.iconImg&&s.iconImg.length<400000?s.iconImg:"",
    automod:s.automod,emojis:s.emojis,boost:s.boost,invite:s.invite}).catch(e=>toast(e.message));
   break;
- case "delete-server":{if(!confirm(`「${s.name}」を削除しますか？この操作は戻せません。`))break;
+ case "delete-server":closePopover();{if(!confirm(`「${s.name}」を削除しますか？この操作は戻せません。`))break;
   const deletedId=s.id;
   state.servers=state.servers.filter(x=>x.id!==s.id);
   state.joinedDiscover=state.joinedDiscover.filter(x=>x!==s.invite);
@@ -1811,7 +1811,7 @@ document.addEventListener("click",e=>{
  case "effect":ui.effect=ui.effect===""?"glow":ui.effect==="glow"?"shake":ui.effect==="shake"?"confetti":"";
   renderMain();$("#composer")?.focus();
   toast(ui.effect?`エフェクト：${{glow:" グロー",shake:" シェイク",confetti:" 紙吹雪"}[ui.effect]}`:"エフェクトなし");break;
- case "events":eventsModal();break;
+ case "events":closePopover();eventsModal();break;
  case "event-interest":{const ev=s.events.find(x=>x.id===id);
   if(ev){const i=ev.interested.indexOf(myId());
    if(i>=0)ev.interested.splice(i,1);else{ev.interested.push(myId());confetti()}
