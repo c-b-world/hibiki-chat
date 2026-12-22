@@ -64,6 +64,8 @@ const ICONS={
  screen:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6M12 17v4M12 8v5M9.5 10.5 12 8l2.5 2.5"/>',
  phone:'<path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
  sparkles:'<path d="M11 4l1.4 4.6L17 10l-4.6 1.4L11 16l-1.4-4.6L5 10l4.6-1.4z"/><path d="M18.5 14.5l.8 2.7 2.7.8-2.7.8-.8 2.7-.8-2.7-2.7-.8 2.7-.8z"/>',
+ gif:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 15v-6M7 12h3M7 9h3M13 15v-6l3 6V9M19 9h-2.5a1.5 1.5 0 1 0 0 3H19v3"/>',
+ signal:'<path d="M5 20v-4M10 20V10M15 20V6M20 20V3"/>',
  gift:'<rect x="4" y="10" width="16" height="4"/><path d="M6 14v7h12v-7M12 10v11M12 10a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 10a3 3 0 1 0-3-3c0 2 3 3 3 3z"/>',
  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -244,6 +246,22 @@ function applyReaction(id,em){
  closePopover();save();renderMain();
  if(isOnline())api("/api/messages/"+id+"/react","POST",{emoji:em}).catch(()=>{});
 }
+const SLASH_CMDS=[["help","コマンド一覧"],["roll","サイコロ"],["shrug","肩をすくめる"],["me","アクション"],["nick","ニックネーム変更"],["topic","トピック変更"],["poll","投票を作成"],["music","Music Bot"],["level","Level Bot"],["weather","防災Bot"]];
+function autocomplete(ta){
+ const v=ta.value,pos=ta.selectionStart,before=v.slice(0,pos);
+ const slash=before.match(/(?:^|\s)\/(\w*)$/),mention=before.match(/(?:^|\s)@([^\s@]*)$/);
+ let items=[];
+ if(slash)items=SLASH_CMDS.filter(([c])=>c.startsWith(slash[1]))
+   .map(([c,d])=>({label:"/"+c,desc:d,insert:"/"+c+" "}));
+ else if(mention)items=Object.values(state.users).filter(u=>u.id!==myId()&&u.name.includes(mention[1]))
+   .slice(0,8).map(u=>({label:"@"+u.name,desc:u.username,insert:"@"+u.name+" "}));
+ if(!items.length){if(ui.acOpen){closePopover();ui.acOpen=false}return}
+ const r=ta.getBoundingClientRect();
+ ui.acOpen=true;
+ popoverAt(r.left,r.top-items.length*42-16,items.map(it=>
+   `<button data-action="ac-insert" data-id="${esc(it.insert)}"><b>${esc(it.label)}</b>
+    <span style="color:var(--muted);font-size:12px">${esc(it.desc)}</span></button>`).join(""),"ac-pop");
+}
 function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;$("#toast-root").append(d);setTimeout(()=>d.remove(),2600)}
 
 /* ---------- 部品 ---------- */
@@ -297,11 +315,14 @@ function renderRail(){
 /* ---------- サイドバー ---------- */
 function userPanel(){
  const u=me();
- const voiceBar=state.voice?`<div style="background:#232428;padding:8px 12px;border-bottom:1px solid rgba(0,0,0,.3)">
-   <div style="color:var(--green);font-weight:700;font-size:14px">${icon("volume",15)} 通話中</div>
-   <div style="display:flex;gap:6px;margin-top:6px">
-    <button class="btn gray" data-action="toggle-mute" style="flex:1;padding:6px">${state.muted?"ミュート解除":"ミュート"}</button>
-    <button class="btn red" data-action="voice-leave" style="flex:1;padding:6px">退出</button></div></div>`:"";
+ const voiceBar=state.voice?`<div class="voice-conn">
+   <div style="display:flex;align-items:center;gap:6px">
+    <span style="color:var(--green);font-weight:700;font-size:14px">${icon("signal",15)} ボイス接続済み</span>
+    <button class="icon-btn" data-action="voice-leave" title="切断" style="margin-left:auto">${icon("phone",17)}</button></div>
+   <div style="color:var(--muted);font-size:12px;margin:2px 0 8px">${esc(state.voice.channelName||"ボイス")} / ${esc(server()?.name||"DM")}</div>
+   <div style="display:flex;gap:6px">
+    <button class="btn gray" data-action="voice-video" style="flex:1;padding:7px">${icon("video",16)} カメラ</button>
+    <button class="btn gray" data-action="voice-share" style="flex:1;padding:7px">${icon("screen",16)} 画面共有</button></div></div>`:"";
  return voiceBar+`<div class="user-panel">
  <button data-action="status-picker" title="ステータス">${avatarHTML(u,32)}</button>
  <button class="who" data-action="my-profile"><div class="uname">${nameHTML(u)}</div>
@@ -406,9 +427,11 @@ function composerHTML(placeholder){
  <div class="composer ${reply?"has-reply":""}">
   <button class="comp-btn" data-action="attach" title="画像を添付">${icon("plus",21)}</button><input type="file" id="attach-file" accept="image/*" hidden>
   <textarea id="composer" rows="1" placeholder="${esc(placeholder)}"></textarea>
+  <button class="comp-btn" data-action="gift" title="ギフトを贈る（無料）">${icon("gift",21)}</button>
+  <button class="comp-btn" data-action="gif" title="GIF">${icon("gif",21)}</button>
+  <button class="comp-btn" data-action="sticker-picker" title="スタンプ">${icon("sticker",21)}</button>
+  <button class="comp-btn" data-action="emoji" title="絵文字">${icon("smile",21)}</button>
   <button class="comp-btn" data-action="effect" title="メッセージエフェクト">${icon("wand",21)}</button>
-  <button class="comp-btn" data-action="gif" title="スタンプ">${icon("sticker",21)}</button>
-  <button class="comp-btn" data-action="emoji" title="リアクション">${icon("smile",21)}</button>
   <button class="comp-btn send" data-action="send" title="送信">${icon("send",19)}</button>
  </div>
  <div class="slash-hint">Enterで送信 ・ Shift+Enterで改行 ・ /help でコマンド</div></div>`}
@@ -419,16 +442,31 @@ function renderMain(){
  const bgDiv=bg?`<div class="main-bg" style="${bg};--bg-dim:${state.settings.bgDim}"></div>`:"";
  if(["shop","quests","apps","premium"].includes(state.view)){renderSpecial(el,bgDiv);return}
  if(state.view==="friends"){
+ const tab=ui.friendTab||"online";
+ const all=Object.values(state.users).filter(u=>u.id!==myId()&&!u.bot);
+ const list=tab==="online"?all.filter(u=>u.status!=="offline"):tab==="all"?all:[];
  el.innerHTML=bgDiv+`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
-  <span class="hash">${icon("users")}</span><h1>フレンド</h1></div>
-  <div class="friends"><h2 style="margin-bottom:6px">フレンド一覧</h2>
-  <p style="color:var(--muted);font-size:13px;margin-bottom:14px">クリックでプロフィール、でDMを開けます。</p>
-  ${Object.values(state.users).filter(u=>u.id!==myId()).map(u=>`
-  <div class="friend-row"><button data-action="profile" data-id="${u.id}">${avatarHTML(u,40)}</button>
-   <div><div class="fname">${nameHTML(u)} ${u.bot?'<span class="bot-tag">BOT</span>':""}</div>
-   <div class="fsub">${esc(u.username)} ・ ${esc(u.statusText||u.status)}</div></div>
-   <div class="friend-actions"><button class="circle-btn" data-action="open-dm" data-id="${u.id}" title="DM">${icon("chat",18)}</button></div>
-  </div>`).join("")}</div>`;
+  <span class="hash">${icon("users")}</span><h1>フレンド</h1>
+  <div class="friend-tabs">${[["online","オンライン"],["all","すべて"],["pending","保留中"],["blocked","ブロック済み"]]
+    .map(([v,l])=>`<button class="tab ${tab===v?"sel":""}" data-action="friend-tab" data-id="${v}">${l}</button>`).join("")}
+   <button class="btn green" data-action="friend-tab" data-id="add" style="padding:4px 12px">フレンド追加</button></div></div>
+  <div class="friends">
+  ${tab==="add"?`<h2>フレンド追加</h2>
+    <p style="color:var(--muted);font-size:13px;margin:6px 0 14px">ユーザー名で検索してDMを始められます。</p>
+    <div style="display:flex;gap:8px;max-width:560px">
+     <input id="friend-search" placeholder="ユーザー名を入力" style="flex:1;background:var(--rail);border:1px solid var(--active);border-radius:8px;padding:12px;outline:none">
+     <button class="btn" data-action="friend-search-btn">検索</button></div>
+    <div id="friend-results" style="margin-top:16px"></div>`
+   :tab==="pending"||tab==="blocked"?`<div class="empty">${tab==="pending"?"保留中のリクエストはありません":"ブロック中のユーザーはいません"}</div>`
+   :`<div class="role-head" style="padding-left:0">${tab==="online"?"オンライン":"すべてのフレンド"} — ${list.length}</div>
+    ${list.map(u=>`
+    <div class="friend-row"><button data-action="profile" data-id="${u.id}">${avatarHTML(u,40)}</button>
+     <div><div class="fname">${nameHTML(u)}</div>
+     <div class="fsub">${esc(u.username)} ・ ${esc(u.statusText||u.status)}</div></div>
+     <div class="friend-actions"><button class="circle-btn" data-action="open-dm" data-id="${u.id}" title="メッセージ">${icon("chat",18)}</button>
+     <button class="circle-btn" data-action="profile" data-id="${u.id}" title="その他">${icon("dots",18)}</button></div>
+    </div>`).join("")||'<div class="empty">表示できるフレンドがいません</div>'}`}
+  </div>`;
  return;
  }
  if(state.view==="dm"){
@@ -693,12 +731,18 @@ function profileCard(u){
  <div class="pp-banner" style="background:${u.bannerImg?`url(${u.bannerImg}) center/cover`:u.banner}">
   ${u.effect?`<span class="profile-effect">${["","","","",""].map((e,i)=>`<i style="left:${8+i*18}%;top:${18+(i%3)*24}%;animation-delay:${i*.35}s">${e}</i>`).join("")}</span>`:""}</div>
  <div class="pp-body"><div class="pp-avatar">${avatarHTML(u,80)}</div>
-  <div class="pp-name">${nameHTML(u)}</div><div class="pp-user">${esc(u.username)} ${u.bot?'・ <span class="bot-tag">BOT</span>':""}</div>
+  <div class="pp-name">${nameHTML(u)}</div><div class="pp-user">${esc(u.username)}${u.pronouns?` ・ ${esc(u.pronouns)}`:""} ${u.bot?'・ <span class="bot-tag">BOT</span>':""}</div>
   ${u.statusText?`<div style="margin-top:6px;font-size:13px">${esc(u.statusText)}</div>`:""}
   ${u.bio?`<div class="pp-bio">${esc(u.bio)}</div>`:""}
   ${u.activity?`<div class="activity-box">${icon("rocket",15)} <b>${esc(u.activity)}</b><br><span style="color:var(--muted)">プレイ中</span></div>`:""}
   ${roles.length?`<div>${roles.map(r=>`<span class="role-chip"><i style="background:linear-gradient(90deg,${r.grad?r.grad[0]:r.color},${r.grad?r.grad[1]:r.color})"></i>${esc(r.name)}</span>`).join("")}</div>`:""}
-  ${u.id!==myId()?`<button class="btn" data-action="open-dm" data-id="${u.id}" style="width:100%;margin-top:14px">${icon("chat",16)} メッセージを送る</button>`:""}
+  <div class="pp-section">メンバー登録日</div>
+  <div style="font-size:13px;color:var(--muted)">Hibiki：2026年12月22日${s?`<br>${esc(s.name)}：2026年12月22日`:""}</div>
+  ${u.id!==myId()?`<div class="pp-section">メモ</div>
+   <textarea id="profile-note" data-note-for="${u.id}" placeholder="メモを追加（自分だけ表示）"
+    style="width:100%;background:rgba(0,0,0,.25);border:0;border-radius:6px;padding:9px;outline:none;resize:none" rows="2">${esc((state.notes||{})[u.id]||"")}</textarea>
+   <input id="profile-dm-input" data-dm-for="${u.id}" placeholder="@${esc(u.name)} へメッセージを送信"
+    style="width:100%;background:rgba(0,0,0,.25);border:0;border-radius:8px;padding:11px;outline:none;margin-top:12px">`:""}
  </div></div>`}
 
 const DISCOVER=[
@@ -785,10 +829,51 @@ function serverSettingsModalOld(){
   <button class="btn" data-action="save-server-settings">保存</button>`));
 }
 
+function serverExtraBody(t,s){
+ if(t==="servertag")return `<h3>サーバータグ</h3>
+   <div class="field"><label>タグ名</label><input type="text" id="ss-tag" value="${esc(s.tag||"")}" maxlength="8" placeholder="例：猫">
+   <div class="hint">メンバー一覧の名前横に表示されます</div></div>
+   <button class="btn" data-action="save-server-tag">保存</button>`;
+ if(t==="boostperks")return `<h3>ブースト特典</h3>
+   ${[[1,"絵文字スロット増加・音質向上"],[2,"バナー・1080p配信"],[3,"カスタム招待URL・最高音質"]]
+     .map(([lv,d])=>`<div class="quest-row" style="padding:14px"><div style="flex:1">
+       <b>レベル${lv}</b><div style="color:var(--muted);font-size:13px">${d}</div></div>
+       <span class="tag">${(s.boost||0)>=lv*3?"解放済み":"ブースト "+(s.boost||0)+"/"+(lv*3)}</span></div>`).join("")}
+   <p style="color:var(--muted);margin-top:10px">Hibikiでは全特典が無料で使えます。</p>`;
+ if(t==="stickers")return `<h3>スタンプ</h3>
+   <p style="color:var(--muted);line-height:1.7">スタンプスロット ${(s.boost||0)>=9?60:(s.boost||0)>=6?45:(s.boost||0)>=3?30:15} 個（ブーストで増加・無料）</p>
+   <div class="emoji-grid" style="grid-template-columns:repeat(6,1fr);margin-top:14px">
+    ${STICKERS.map(([sid,label])=>`<button title="${label}">${stickerSVG(sid,44)}</button>`).join("")}</div>`;
+ if(t==="soundboard")return `<h3>サウンドボード</h3>
+   <p style="color:var(--muted);line-height:1.7">サウンドスロット 8 個。ボイスチャンネルで再生できます。</p>
+   <div class="preset-grid" style="margin-top:14px">
+    ${[["ファンファーレ",660],["ドラム",180],["笑い声",440],["拍手",520],["チャイム",880],["ドーン",90]]
+      .map(([l,f])=>`<button class="preset" data-action="soundboard" data-id="${f}" style="background:#4e5058">${l}</button>`).join("")}</div>`;
+ if(t==="apps")return `<h3>Appディレクトリ</h3>
+   ${BOTS.map(b=>`<div class="quest-row" style="padding:14px"><div style="flex:1">
+     <b>${esc(b.name)}</b><div style="color:var(--muted);font-size:13px">${esc(b.desc)}</div></div>
+     <button class="btn ${b.id in s.memberRoles?"gray":""}" data-action="install-bot" data-id="${b.id}">
+      ${b.id in s.memberRoles?"追加済み":"サーバーに追加"}</button></div>`).join("")}`;
+ if(t==="safety")return `<h3>安全設定</h3>
+   ${[["認証レベル","メール認証済みアカウントのみ"],["明示的コンテンツフィルター","全メンバーをスキャン"],
+      ["DMスパムフィルター","自動でフィルタ"]]
+     .map(([l,d])=>`<div class="quest-row" style="padding:14px"><div style="flex:1"><b>${l}</b>
+       <div style="color:var(--muted);font-size:13px">${d}</div></div><span class="tag">有効</span></div>`).join("")}`;
+ if(t==="community")return `<h3>コミュニティ</h3>
+   <p style="color:var(--muted);line-height:1.8">アナウンスチャンネル、ルールチャンネル、サーバーインサイト、ディスカバリー掲載が使えます。</p>
+   <button class="btn" data-action="enable-community" style="margin-top:12px">${s.community?"コミュニティ有効":"コミュニティを有効にする"}</button>`;
+ if(t==="template")return `<h3>サーバーテンプレート</h3>
+   <p style="color:var(--muted);line-height:1.7">チャンネル・カテゴリ・ロール構成をテンプレートとして書き出せます。</p>
+   <button class="btn" data-action="export-template" style="margin-top:12px">テンプレートを書き出す</button>`;
+ return "";
+}
 function serverSettingsModal(tab){
  const s=server(); if(!s)return; ui.ssTab=tab||ui.ssTab||"overview"; const t=ui.ssTab;
- const nav=[["overview","概要"],["roles","ロール"],["emoji","絵文字"],["members","メンバー"],
- ["invites","招待"],["webhooks","Webhook"],["automod","AutoMod"],["audit","監査ログ"],["insights","インサイト"]];
+ const nav=[[s.name,[["overview","サーバープロフィール"],["servertag","サーバータグ"],["boostperks","ブースト特典"]]],
+  ["エクスプレッション",[["emoji","絵文字"],["stickers","スタンプ"],["soundboard","サウンドボード"]]],
+  ["人物",[["members","メンバー"],["roles","ロール"],["invites","招待"]]],
+  ["アプリ",[["webhooks","連携サービス"],["apps","Appディレクトリ"]]],
+  ["管理",[["safety","安全設定"],["audit","監査ログ"],["automod","AutoMod"],["community","コミュニティ"],["template","サーバーテンプレート"],["insights","インサイト"]]]];
  let body="";
  if(t==="overview"){
  body=`<h3>サーバー概要</h3>
@@ -862,6 +947,8 @@ function serverSettingsModal(tab){
  body=`<h3>監査ログ</h3>${(s.audit||[]).map(a=>`
   <div class="audit-row"><b>${esc(state.users[a.actor]?.name||a.actor)}</b> ${esc(a.text)}
   <span style="float:right">${fmtTime(a.time)}</span></div>`).join("")||'<div class="empty">ログなし</div>'}`;
+ }else if(["servertag","boostperks","stickers","soundboard","apps","safety","community","template"].includes(t)){
+  body=serverExtraBody(t,s);
  }else{
  const counts=[3,5,4,8,6,11,9];
  body=`<h3>サーバーインサイト</h3>
@@ -874,10 +961,11 @@ function serverSettingsModal(tab){
  <p style="color:var(--muted);font-size:12px;margin-top:8px">過去7日間のメッセージ量（デモ表示）</p>`;
  }
  openModal(`<div class="settings-layout">
- <nav class="settings-nav"><div class="sn-head">${esc(s.name)}</div>
-  ${nav.map(([v,l])=>`<button class="${t===v?"sel":""}" data-action="ss-tab" data-id="${v}">${l}</button>`).join("")}
-  <div class="sn-head" style="margin-top:14px">Hibiki</div>
-  <button data-action="close-modal">閉じる </button></nav>
+ <nav class="settings-nav">
+  ${nav.map(([head,items])=>`<div class="sn-head">${esc(head)}</div>`+items.map(([v,l])=>
+    `<button class="${t===v?"sel":""}" data-action="ss-tab" data-id="${v}">${l}</button>`).join("")).join("")}
+  <div class="sn-sep"></div>
+  <button class="danger" data-action="delete-server">サーバーを削除</button></nav>
  <div class="settings-main">${body}</div>
  <button class="settings-close" data-action="close-modal" title="閉じる (Esc)">${icon("x",20)}<span>ESC</span></button></div>`,true,"settings-full");
 }
@@ -938,6 +1026,74 @@ function channelModal(catId,editId){
  $("#ch-name").focus();
 }
 
+function settingsExtraBody(t,u,st){
+ const sw=(label,sub,key)=>`<div class="switch-row"><div class="sl">${label}<small>${sub}</small></div>
+   <button class="switch ${st[key]?"on":""}" data-action="toggle-setting" data-id="${key}"></button></div>`;
+ if(t==="account")return `<h3>マイアカウント</h3>
+   <div class="quest-row" style="padding:16px">${avatarHTML(u,64)}
+    <div style="flex:1"><b style="font-size:18px">${esc(u.name)}</b>
+     <div style="color:var(--muted)">${esc(u.username)}</div></div>
+    <button class="btn" data-action="settings-tab" data-id="profile">プロフィールを編集</button></div>
+   <div class="field" style="margin-top:18px"><label>ユーザー名</label>
+    <input type="text" value="${esc(u.username)}" disabled></div>
+   <div class="field"><label>接続状態</label>
+    <input type="text" value="${isOnline()?"オンライン（バックエンド接続中）":"デモモード"}" disabled></div>`;
+ if(t==="security")return `<h3>セキュリティ</h3>
+   ${sw("二要素認証","ログイン時に追加の確認を求める","twoFactor")}
+   ${sw("ログイン通知","新しい端末からのログインを知らせる","loginNotif")}
+   <p style="color:var(--muted);margin-top:14px;line-height:1.7">パスワードはハッシュ化して保存され、GoogleログインはIDトークンを検証しています。</p>`;
+ if(t==="devices")return `<h3>デバイス</h3>
+   <div class="quest-row" style="padding:14px"><div style="flex:1"><b>このブラウザ</b>
+    <div style="color:var(--muted);font-size:13px">現在ログイン中</div></div>
+    <span class="tag" style="background:var(--green);color:#fff">現在のセッション</span></div>`;
+ if(t==="connections")return `<h3>接続</h3>
+   ${[["Google","ログインに使用中"],["Spotify","ボカロおすすめ連携"],["GitHub","開発連携"]]
+     .map(([n,d])=>`<div class="quest-row" style="padding:14px"><div style="flex:1"><b>${n}</b>
+       <div style="color:var(--muted);font-size:13px">${d}</div></div>
+       <span class="tag">接続済み</span></div>`).join("")}`;
+ if(t==="status")return `<h3>ステータス</h3>
+   <div class="field"><label>オンラインステータス</label>
+    <select id="pf-status">${[["online","オンライン"],["idle","退席中"],["dnd","取り込み中"],["offline","オフライン"]]
+      .map(([v,l])=>`<option value="${v}" ${u.status===v?"selected":""}>${l}</option>`).join("")}</select></div>
+   <div class="field"><label>カスタムステータス</label>
+    <input type="text" id="pf-status-text" value="${esc(u.statusText||"")}" maxlength="60"></div>
+   <div class="field"><label>アクティビティ（プレイ中）</label>
+    <input type="text" id="pf-activity" value="${esc(u.activity||"")}" maxlength="40"></div>`;
+ if(t==="widgets")return `<h3>ウィジェット</h3>
+   ${sw("ゲームコレクション","プロフィールにプレイ中のゲームを表示","widgetGames")}
+   ${sw("音楽ウィジェット","最近聴いた曲を表示","widgetMusic")}`;
+ if(t==="tags")return `<h3>タグ</h3>
+   <p style="color:var(--muted);line-height:1.7">サーバータグはサーバー設定から変更できます。メンバー一覧の名前横に表示されます。</p>`;
+ if(t==="premium")return `<h3>Hibiki Premium</h3>
+   <p style="line-height:1.8">課金要素はすべて無料です。${state.premium?"Premium特典は受け取り済みです。":"Premiumページから全特典を受け取れます。"}</p>
+   <button class="btn" data-action="go-premium" style="margin-top:12px">Premiumページを開く</button>`;
+ if(t==="boosts")return `<h3>サーバーブースト</h3>
+   <p style="color:var(--muted);line-height:1.7">ブーストは10コインで何回でもできます（1コメント=1コイン）。</p>
+   <div class="quest-row" style="padding:14px;margin-top:12px"><div style="flex:1">
+    <b>保有コイン</b></div><span class="coin">${icon("coin",15)} ${state.coins||0}</span></div>`;
+ if(t==="gifts")return `<h3>ギフトインベントリ</h3><div class="empty">ギフトはまだありません</div>`;
+ if(t==="chat")return `<h3>チャット</h3>
+   ${sw("コンパクト表示","メッセージの間隔を詰める","compact")}
+   ${sw("リンクプレビュー","URLの埋め込みカードを表示","linkPreview")}
+   ${sw("絵文字を大きく表示","絵文字だけのメッセージを拡大","jumboEmoji")}`;
+ if(t==="keybinds")return `<h3>キーバインド</h3>
+   ${[["Ctrl/⌘ + K","クイックスイッチャー"],["Ctrl + /","ショートカット一覧"],["Enter","送信"],
+      ["Shift + Enter","改行"],["Esc","閉じる"],["↑","直前の自分のメッセージを編集"]]
+     .map(([k,d])=>`<div class="quest-row" style="padding:12px"><div style="flex:1">${d}</div>
+       <kbd class="kbd">${k}</kbd></div>`).join("")}`;
+ if(t==="language")return `<h3>言語・時間</h3>
+   <div class="field"><label>言語</label><select><option selected>日本語</option><option>English</option></select></div>
+   <div class="field"><label>時刻形式</label><select><option selected>24時間</option><option>12時間</option></select></div>`;
+ if(t==="textimage")return `<h3>テキスト＆画像</h3>
+   ${sw("画像プレビュー","添付画像をそのまま表示","imgPreview")}
+   ${sw("GIF自動再生","アニメーションを自動で再生","gifAutoplay")}
+   ${sw("リンクプレビュー","URLの埋め込みカードを表示","linkPreview")}`;
+ if(t==="advanced")return `<h3>詳細設定</h3>
+   ${sw("ハードウェアアクセラレーション","描画をGPUに任せる","hwAccel")}
+   ${sw("開発者モード","IDコピー等の開発者向け表示","devMode")}
+   <button class="btn gray" data-action="export-data" style="margin-top:14px">データをJSONで書き出す</button>`;
+ return "";
+}
 function settingsModal(tab){
  ui.settingsTab=tab||ui.settingsTab||"profile";
  const u=me(), st=state.settings, t=ui.settingsTab;
@@ -950,6 +1106,7 @@ function settingsModal(tab){
  </div>
  <div class="field"><label>ステータス文</label><input type="text" id="pf-status-text" value="${esc(u.statusText)}" maxlength="60"></div>
  <div class="field"><label>アクティビティ（プレイ中）</label><input type="text" id="pf-activity" value="${esc(u.activity||"")}" placeholder="例：AXIØN" maxlength="40"></div>
+ <div class="field"><label>代名詞</label><input type="text" id="pf-pronouns" value="${esc(u.pronouns||"")}" placeholder="例：she/her" maxlength="40"></div>
  <div class="field"><label>自己紹介</label><textarea id="pf-bio" maxlength="300">${esc(u.bio)}</textarea></div>
  <div class="row2">
   <div class="field"><label>アイコン文字（1〜2文字）</label><input type="text" id="pf-emoji" value="" placeholder="自動（名前の頭文字）" maxlength="4"></div>
@@ -1048,11 +1205,13 @@ function settingsModal(tab){
   <button class="switch ${st.reduceMotion?"on":""}" data-action="toggle-setting" data-id="reduceMotion"></button></div>
  <div class="switch-row"><div class="sl">コンパクト表示<small>メッセージの間隔を詰める</small></div>
   <button class="switch ${st.compact?"on":""}" data-action="toggle-compact"></button></div>`;
+ }else if(["account","security","devices","connections","status","widgets","tags","premium","boosts","gifts","chat","keybinds","language","textimage","advanced"].includes(t)){
+  body=settingsExtraBody(t,u,st);
  }else{
  body=`<h3>データ</h3>
  <p style="color:var(--muted);line-height:1.7;margin-bottom:16px">
-  このHibikiは現在ブラウザ内（localStorage）に保存されるデモ版です。サーバー・チャンネル・メッセージ・カスタムはこの端末に残ります。<br>
-  本物の複数人チャットにするには、次にバックエンド（Cloudflare Workers + Durable Objects等）を繋ぎます。</p>
+  オンライン時はCloudflareバックエンドに保存され、別端末でも同じサーバー・メッセージ・コインが使えます。
+  デモモードのデータはこの端末のブラウザ内に保存されます。</p>
  <p style="margin-bottom:14px"><span class="online-dot" style="background:${isOnline()?"var(--green)":"#80848e"}"></span>
   ${isOnline()?"オンライン接続中（"+esc(me().username)+"）":"デモモード（ローカル保存）"}</p>
  ${isOnline()?`<button class="btn red" data-action="logout">ログアウト</button>`
@@ -1062,15 +1221,18 @@ function settingsModal(tab){
  <button class="btn red" data-action="reset-data" style="margin-left:8px">初期状態に戻す</button>`;
  }
  openModal(`<div class="settings-layout">
- <nav class="settings-nav"><div class="sn-head">ユーザー設定</div>
-  <button class="${t==="profile"?"sel":""}" data-action="settings-tab" data-id="profile">プロフィール</button>
-  <button class="${t==="appearance"?"sel":""}" data-action="settings-tab" data-id="appearance">外観・背景</button>
-  <button class="${t==="notifications"?"sel":""}" data-action="settings-tab" data-id="notifications">通知</button>
-  <button class="${t==="voice"?"sel":""}" data-action="settings-tab" data-id="voice">音声・ビデオ</button>
-  <button class="${t==="accessibility"?"sel":""}" data-action="settings-tab" data-id="accessibility">アクセシビリティ</button>
-  <button class="${t==="data"?"sel":""}" data-action="settings-tab" data-id="data">データ</button>
-  <div class="sn-head" style="margin-top:14px">Hibiki</div>
-  <button data-action="close-modal">閉じる </button></nav>
+ <nav class="settings-nav">
+  ${[["ユーザー設定",[["account","マイアカウント"],["security","セキュリティ"],["devices","デバイス"],["connections","接続"]]],
+     ["プロフィール",[["profile","プロフィール"],["status","ステータス"],["widgets","ウィジェット"],["tags","タグ"]]],
+     ["課金設定",[["premium","Hibiki Premium"],["boosts","サーバーブースト"],["gifts","ギフトインベントリ"]]],
+     ["アプリ設定",[["appearance","テーマ"],["accessibility","ユーザー補助"],["chat","チャット"],["notifications","通知"],
+       ["keybinds","キーバインド"],["language","言語・時間"],["voice","音声・ビデオ"],["textimage","テキスト＆画像"],["advanced","詳細設定"]]],
+     ["Hibiki",[["data","データ"]]]]
+    .map(([head,items])=>`<div class="sn-head">${head}</div>`+items.map(([v,l])=>
+      `<button class="${t===v?"sel":""}" data-action="settings-tab" data-id="${v}">${l}</button>`).join("")).join("")}
+  <div class="sn-sep"></div>
+  <button class="danger" data-action="logout">ログアウト</button>
+  <div class="sn-version">Hibiki v8 ・ 課金要素全無料</div></nav>
  <div class="settings-main">${body}</div>
  <button class="settings-close" data-action="close-modal" title="閉じる (Esc)">${icon("x",20)}<span>ESC</span></button></div>`,true,"settings-full");
 }
@@ -1234,7 +1396,7 @@ document.addEventListener("click",e=>{
   closePopover();closeModal();ui.sidebarOpen=false;save();render();break;
  case "new-dm":openModal(modalShell("新しいDM",Object.values(state.users).filter(u=>u.id!==myId()).map(u=>`
   <button class="dm-item" data-action="open-dm" data-id="${u.id}" style="width:100%">${avatarHTML(u,36)}
-  <span>${nameHTML(u)}<div style="font-size:12px;color:var(--muted)">${esc(u.username)}</div></span></button>`).join("")));break;
+  <span>${nameHTML(u)}<div style="font-size:12px;color:var(--muted)">${esc(u.username)}${u.pronouns?` ・ ${esc(u.pronouns)}`:""}</div></span></button>`).join("")));break;
  case "toggle-members":ui.showMembers=!ui.showMembers;ui.membersOpen=ui.showMembers;renderMembers();break;
  case "clear-search":ui.search="";renderMain();break;
  case "pins":{const pins=currentMessages().filter(m=>m.pinned);
@@ -1245,9 +1407,17 @@ document.addEventListener("click",e=>{
    :'<div class="empty">ピン留めされたメッセージはありません</div>'));break}
  case "send":sendCurrent();break;
  case "attach":$("#attach-file")?.click();break;
+ case "gift":{earnCoins(0);confetti();pushMessage("ギフトを贈りました（Hibiki Premium・無料）",myId(),{effect:"confetti"});maybeReply();break}
  case "gif":{const r=t.getBoundingClientRect();
-  popoverAt(r.left-300,r.top-300,`<div class="pop-head">スタンプ</div><div class="emoji-grid">
-   ${STICKERS.map(([sid,label])=>`<button data-action="sticker" data-id="${sid}" title="${label}">${stickerSVG(sid,38)}</button>`).join("")}</div>`,"emoji-pop");break}
+  popoverAt(r.right-424,r.top-440,`<div class="picker-tabs"><span class="sel">GIF</span><span>スタンプ</span><span>絵文字</span></div>
+   <input placeholder="GIFを検索" style="width:100%;background:var(--rail);border:0;border-radius:4px;padding:9px 10px;outline:none;margin:8px 0">
+   <div class="gif-grid">${["お祝い","笑い","驚き","ハート","拍手","ダンス","猫","ボカロ"]
+     .map(l=>`<button data-action="gif-send" data-id="${l}">${l}</button>`).join("")}</div>`,"emoji-pop");break}
+ case "gif-send":closePopover();pushMessage("GIF: "+id,myId(),{effect:"confetti"});maybeReply();break;
+ case "sticker-picker":{const r=t.getBoundingClientRect();
+  popoverAt(r.right-424,r.top-440,`<div class="picker-tabs"><span>GIF</span><span class="sel">スタンプ</span><span>絵文字</span></div>
+   <div class="pop-head">スタンプ</div><div class="emoji-grid" style="grid-template-columns:repeat(6,1fr)">
+   ${STICKERS.map(([sid,label])=>`<button data-action="sticker" data-id="${sid}" title="${label}">${stickerSVG(sid,44)}</button>`).join("")}</div>`,"emoji-pop");break}
  case "sticker":closePopover();pushMessage("",myId(),{sticker:id});maybeReply();break;
  case "zoom-img":openModal(`<img src="${t.src}" style="width:100%;border-radius:10px;display:block">`,true);break;
  case "spoiler":t.classList.toggle("revealed");break;
@@ -1275,7 +1445,8 @@ document.addEventListener("click",e=>{
    if(state.voice&&state.voice.channelId===cid){leaveVoice()}
    else joinVoice(cid);break}
  case "emoji":{const r=t.getBoundingClientRect();
-  popoverAt(r.right-424,r.top-496,`<div class="pop-head">絵文字</div>
+  popoverAt(r.right-424,r.top-496,`<div class="picker-tabs"><span>GIF</span><span>スタンプ</span><span class="sel">絵文字</span></div><input id="emoji-search" placeholder="絵文字を検索" style="width:100%;background:var(--rail);border:0;border-radius:4px;padding:9px 10px;outline:none;margin-bottom:8px">
+   <div class="pop-head">絵文字</div>
    <div class="emoji-grid msg-emoji-grid">${MSG_EMOJIS.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>
    <div class="pop-head">オリジナルアイコン</div>
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
@@ -1581,6 +1752,29 @@ document.addEventListener("click",e=>{
    if(v)state.serverNick[s.id]=v;else delete state.serverNick[s.id];
    save();closeModal();render();toast("サーバープロフィールを保存しました");break}
  case "set-name-font":me().nameFont=id;save();render();syncProfile();settingsModal("profile");break;
+ case "friend-tab":ui.friendTab=id;renderMain();break;
+ case "friend-search-btn":{(async()=>{
+   const q=$("#friend-search").value.trim();const box=$("#friend-results");
+   if(!q||!box)return;
+   let users=[];
+   if(isOnline()){try{users=(await api("/api/users/search?q="+encodeURIComponent(q))).users||[]}catch(e){toast(e.message)}}
+   else users=Object.values(state.users).filter(u=>u.id!==myId()&&(u.name.includes(q)||u.username.includes(q)));
+   box.innerHTML=users.length?users.map(u=>`<div class="friend-row">
+     <div><div class="fname">${esc(u.name)}</div><div class="fsub">${esc(u.username)}</div></div>
+     <div class="friend-actions"><button class="btn" data-action="friend-dm-online" data-id="${u.id}"
+      data-name="${esc(u.name)}" data-username="${esc(u.username)}">DMを開く</button></div></div>`).join("")
+    :'<div class="empty">見つかりませんでした</div>'})();break}
+ case "friend-dm-online":{if(!state.users[id])state.users[id]={id,name:t.dataset.name,username:t.dataset.username,
+    color:"#5865f2",status:"online",statusText:"",bio:"",badges:[],frame:"none"};
+   state.dms[id]=state.dms[id]||[];state.view="dm";state.activeDM=id;save();render();break}
+ case "ac-insert":{const ta=$("#composer");if(ta){const pos=ta.selectionStart;
+   const before=ta.value.slice(0,pos).replace(/([/@])[^\s/@]*$/,id);
+   ta.value=before+ta.value.slice(pos);ta.focus();
+   ta.setSelectionRange(before.length,before.length)}
+  closePopover();ui.acOpen=false;break}
+ case "go-premium":closeModal();state.view="premium";save();render();break;
+ case "save-server-tag":s.tag=$("#ss-tag").value.trim();save();render();syncServerExtras();toast("サーバータグを保存しました");break;
+ case "enable-community":s.community=true;save();syncServerExtras();serverSettingsModal("community");toast("コミュニティを有効にしました");break;
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1602,11 +1796,16 @@ document.addEventListener("input",e=>{
   const inp=$(".head-search");inp.focus();inp.setSelectionRange(pos,pos);return}
  if(act==="dm-search"){ui.dmSearch=e.target.value;const pos=e.target.selectionStart;renderSidebar();
   const inp=$(".dm-search input");inp.focus();inp.setSelectionRange(pos,pos);return}
+ if(id==="profile-note"){state.notes=state.notes||{};state.notes[e.target.dataset.noteFor]=e.target.value;save();return}
+ if(id==="emoji-search"){const q=e.target.value.trim();
+   document.querySelectorAll(".emoji-pop .msg-emoji-grid button").forEach(b=>{
+     b.style.display=!q||b.textContent.includes(q)?"":"none"});return}
  if(id==="composer"){if(isOnline())wsSend({type:"typing",channelId:state.activeChannel});
-   e.target.style.height="auto";e.target.style.height=Math.min(180,e.target.scrollHeight)+"px";return}
+   e.target.style.height="auto";e.target.style.height=Math.min(180,e.target.scrollHeight)+"px";
+   autocomplete(e.target);return}
  const u=me();
  const map={"pf-name":v=>u.name=v||u.name,"pf-username":v=>u.username=v,"pf-status-text":v=>u.statusText=v,
-  "pf-bio":v=>u.bio=v,"pf-activity":v=>u.activity=v,"pf-theme1":v=>u.theme1=v,"pf-theme2":v=>u.theme2=v,"pf-emoji":v=>u.emoji=v,"pf-g1":v=>u.grad[0]=v,"pf-g2":v=>u.grad[1]=v};
+  "pf-bio":v=>u.bio=v,"pf-pronouns":v=>u.pronouns=v,"pf-activity":v=>u.activity=v,"pf-theme1":v=>u.theme1=v,"pf-theme2":v=>u.theme2=v,"pf-emoji":v=>u.emoji=v,"pf-g1":v=>u.grad[0]=v,"pf-g2":v=>u.grad[1]=v};
  if(map[id]){map[id](e.target.value);save();syncProfile();renderRail();renderSidebar();renderMain();renderMembers();
   if(id.startsWith("pf-g")){/* プレビューは次回開いた時に反映 */}}
  if(id==="switcher-q"){switcherModal(e.target.value);return}
@@ -1656,6 +1855,10 @@ document.addEventListener("keydown",e=>{
  if(e.key==="Escape"){closeModal();closePopover();ui.editing=null;renderMain();return}
  if(e.target.id==="thread-input"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();
   document.querySelector("[data-action='thread-send']")?.click()}
+ if(e.target.id==="profile-dm-input"&&e.key==="Enter"&&!e.isComposing){
+   const uid2=e.target.dataset.dmFor,text=e.target.value.trim();if(!text)return;
+   state.dms[uid2]=state.dms[uid2]||[];state.view="dm";state.activeDM=uid2;closePopover();
+   pushMessage(text,myId());maybeReply();return}
  if(e.target.id==="composer"&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendCurrent()}
  if(e.target.id==="edit-box"&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing){
   e.preventDefault();const m=currentMessages().find(x=>x.id===ui.editing);
@@ -1887,11 +2090,12 @@ let localStream=null,screenStream=null;
 const peerConns=new Map(); // userId -> {pc, stream}
 let speakingTimer=null;
 async function joinVoice(channelId){
- if(!isOnline()){state.voice={channelId};save();render();toast("デモ通話に参加しました");return}
+ const chName=allChannels(server()||{categories:[]}).find(c=>c.id===channelId)?.name||"ボイス";
+ if(!isOnline()){state.voice={channelId,channelName:chName};save();render();toast("デモ通話に参加しました");return}
  try{
    localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
  }catch(e){toast("マイクの許可が必要です");return}
- state.voice={channelId};save();render();
+ state.voice={channelId,channelName:chName};save();render();
  wsSend({type:"voice-join",channelId});
  // offer to existing peers in channel
  const peers=(state.voicePresence||[]).filter(p=>p.channelId===channelId&&p.userId!==myId());

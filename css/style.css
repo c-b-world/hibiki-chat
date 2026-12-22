@@ -624,3 +624,17 @@ input[type=file]::file-selector-button{background:#4e5058;color:#fff;border:0;bo
 .name-font-serif{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700}
 .name-font-mono{font-family:ui-monospace,Menlo,monospace}
 .name-font-pop{font-family:"Hiragino Maru Gothic ProN",sans-serif;font-weight:800;letter-spacing:.02em}
+
+.friend-tabs{display:flex;gap:8px;align-items:center;margin-left:16px}
+.ac-pop{width:340px;padding:6px}
+
+.sn-sep{height:1px;background:var(--active);margin:8px 10px}
+.sn-version{color:var(--faint);font-size:11px;padding:10px}
+.kbd{background:var(--rail);border:1px solid var(--active);border-bottom-width:3px;border-radius:4px;padding:3px 8px;font-size:12px}
+.picker-tabs{display:flex;gap:16px;font-weight:700;color:var(--muted);padding:2px 2px 8px}
+.picker-tabs .sel{color:var(--text);border-bottom:2px solid var(--accent)}
+.gif-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gif-grid button{height:84px;border-radius:8px;background:linear-gradient(135deg,#5865f2,#ec4899);color:#fff;font-weight:800;font-size:16px}
+
+.pp-section{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;margin:16px 0 6px}
+.voice-conn{background:#232428;padding:10px 12px;border-bottom:1px solid rgba(0,0,0,.3)}
