@@ -294,14 +294,30 @@ function avatarHTML(u,size=40,presence=true){
 
 function md(text){
  let h=esc(text);
- h=h.replace(/```([\s\S]*?)```/g,'<div class="codeblock">$1</div>')
+ h=h.replace(/```(\w*)\n?([\s\S]*?)```/g,'<div class="codeblock">$2</div>')
+  .replace(/^&gt;&gt;&gt; ([\s\S]*)$/gm,'<blockquote>$1</blockquote>')
+  .replace(/^&gt; (.+)$/gm,'<blockquote>$1</blockquote>')
+  .replace(/^### (.+)$/gm,'<div class="md-h3">$1</div>')
+  .replace(/^## (.+)$/gm,'<div class="md-h2">$1</div>')
+  .replace(/^# (.+)$/gm,'<div class="md-h1">$1</div>')
+  .replace(/^-# (.+)$/gm,'<div class="md-sub">$1</div>')
+  .replace(/^(?:- |\* )(.+)$/gm,'<div class="md-li">$1</div>')
+  .replace(/^(\d+)\. (.+)$/gm,'<div class="md-li md-ol" data-n="$1">$2</div>')
   .replace(/\|\|([^|]+)\|\|/g,'<span class="spoiler" data-action="spoiler" title="クリックで表示">$1</span>')
   .replace(/`([^`]+)`/g,"<code>$1</code>")
+  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+  .replace(/\*\*\*([^*]+)\*\*\*/g,"<strong><em>$1</em></strong>")
   .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
+  .replace(/__([^_]+)__/g,"<u>$1</u>")
   .replace(/\*([^*]+)\*/g,"<em>$1</em>")
+  .replace(/_([^_]+)_/g,"<em>$1</em>")
   .replace(/~~([^~]+)~~/g,"<s>$1</s>")
+  .replace(/&lt;t:(\d+)(?::[tTdDfFR])?&gt;/g,(m,ts)=>'<span class="md-time">'+new Date(+ts*1000).toLocaleString("ja-JP")+"</span>")
+  .replace(/&lt;#([^&]+?)&gt;/g,'<span class="mention">#$1</span>')
+  .replace(/&lt;@&amp;([^&]+?)&gt;/g,'<span class="mention">@$1</span>')
   .replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')
-  .replace(/@([^\s@]+)/g,'<span class="mention">@$1</span>')
+  .replace(/@(everyone|here)/g,'<span class="mention">@$1</span>')
+  .replace(/@([^\s@<]+)/g,'<span class="mention">@$1</span>')
   .replace(/:([a-zA-Z0-9_]+):/g,(m,n)=>{
    if(ICONS[n]&&REACTION_ICONS.some(x=>x[0]===n))return icon(n,19);
    const e=(server()?.emojis||[]).find(x=>x.name===n);
