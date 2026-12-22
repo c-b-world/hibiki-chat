@@ -534,3 +534,10 @@ body.theme-light .popover{background:#fff}
 .msg:hover .avatar-wrap,.msg .avatar{transform:none}
 .frame-rainbow,.frame-neon,.frame-sakura,.frame-fire,.frame-ice,.frame-galaxy,.frame-crown{box-sizing:border-box}
 .avatar-wrap .avatar{max-width:100%}
+
+.user-panel{background:var(--side)}
+#rail{background:var(--deep)}
+.embed-card{border-left:4px solid var(--accent);background:var(--panel);border-radius:4px;padding:10px 14px;margin-top:8px;max-width:520px}
+.e-site{font-size:12px;color:var(--muted)}
+.e-title{color:#00a8fc;font-weight:600}
+.chan-link{cursor:pointer}
