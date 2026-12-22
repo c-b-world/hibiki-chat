@@ -316,7 +316,14 @@ function renderRail(){
  $("#rail").innerHTML=`
  <div class="rail-item ${state.view!=="server"?"active":""}"><button class="rail-btn rail-home" data-action="go-home" data-tip="ダイレクトメッセージ">${icon("chat",24)}</button></div>
  <div class="rail-sep"></div>
- ${state.servers.map(s=>`<div class="rail-item ${state.view==="server"&&state.activeServer===s.id?"active":""}">
+ ${(state.folders||[]).map(f=>`<div class="rail-item">
+   <button class="rail-btn" data-action="toggle-folder" data-id="${f.id}" data-tip="${esc(f.name)}"
+    style="background:${f.color||"#5865f2"}33;border-radius:16px;color:${f.color||"#5865f2"}">${icon("folder",22)}</button></div>
+   ${f.open?f.serverIds.map(sid=>{const s=state.servers.find(x=>x.id===sid);if(!s)return"";
+     return `<div class="rail-item ${state.view==="server"&&state.activeServer===s.id?"active":""}">
+     <button class="rail-btn" draggable="true" data-action="open-server" data-id="${s.id}" data-tip="${esc(s.name)}"
+      style="background:${s.iconImg?`url(${s.iconImg}) center/cover`:`linear-gradient(135deg,${s.grad[0]},${s.grad[1]})`}">${s.iconImg?"":patternSVG(s.name)+`<span class="initial">${esc(s.icon&&s.icon.length<=2?s.icon:s.name.slice(0,1))}</span>`}</button></div>`}).join(""):""}`).join("")}
+ ${state.servers.filter(s=>!(state.folders||[]).some(f=>f.serverIds.includes(s.id))).map(s=>`<div class="rail-item ${state.view==="server"&&state.activeServer===s.id?"active":""}">
   <button class="rail-btn" draggable="true" data-action="open-server" data-id="${s.id}" data-tip="${esc(s.name)}"
    style="background:${s.iconImg?`url(${s.iconImg}) center/cover`:`linear-gradient(135deg,${s.grad[0]},${s.grad[1]})`}">${s.iconImg?"":patternSVG(s.name)+`<span class="initial">${esc(s.icon&&s.icon.length<=2?s.icon:s.name.slice(0,1))}</span>`}</button>
   ${unread(s)?`<span class="rail-badge">${unread(s)}</span>`:""}</div>`).join("")}
@@ -585,8 +592,10 @@ function renderMembers(){
  const s=server(); if(!s)return;
  const ids=Object.keys(s.memberRoles||{});
  const grouped=new Map();
- ids.forEach(id=>{const r=(s.roles||[]).find(r=>(s.memberRoles[id]||[]).includes(r.id));
-  const key=r?r.name:"オンライン"; if(!grouped.has(key))grouped.set(key,[]); grouped.get(key).push(id)});
+ ids.forEach(id=>{const u=state.users[id];
+  const r=(s.roles||[]).find(r=>r.hoist&&(s.memberRoles[id]||[]).includes(r.id));
+  const key=r?r.name:(u&&u.status==="offline"?"オフライン":"オンライン");
+  if(!grouped.has(key))grouped.set(key,[]); grouped.get(key).push(id)});
  el.innerHTML=[...grouped.entries()].map(([role,members])=>`
  <div class="role-head">${esc(role)} — ${members.length}</div>
  ${members.map(id=>{const u=state.users[id];if(!u)return"";return `
@@ -1518,6 +1527,7 @@ document.addEventListener("click",e=>{
    <button data-action="add-channel" data-id="${s.categories[0].id}"># チャンネルを作成</button>
    <button data-action="server-guide"> サーバーガイド</button>
    <button data-action="server-nick"> サーバープロフィール（ニックネーム）</button>
+   <button data-action="make-folder" data-id="${s.id}"> フォルダに入れる</button>
    <button class="danger" data-action="delete-server"> サーバーを削除</button>`);break}
  case "invite":navigator.clipboard?.writeText(s.invite);toast("招待コード「"+s.invite+"」をコピーしました");closePopover();break;
  case "server-settings":closePopover();serverSettingsModal();break;
@@ -1971,6 +1981,12 @@ document.addEventListener("click",e=>{
    const c1=$("#re-color").value,c2=$("#re-color2").value;
    r.color=c1;r.grad=c1!==c2?[c1,c2]:null;
    save();syncServerExtras();render();roleEditModal(id);toast("ロールを保存しました");break}
+ case "toggle-folder":{const f=(state.folders||[]).find(x=>x.id===id);
+   if(f){f.open=!f.open;save();renderRail()}break}
+ case "make-folder":{state.folders=state.folders||[];
+   const name=prompt("フォルダ名","新しいフォルダ");if(!name)break;
+   state.folders.push({id:uid(),name,color:"#5865f2",serverIds:[id],open:true});
+   closePopover();save();render();toast("フォルダを作成しました");break}
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
