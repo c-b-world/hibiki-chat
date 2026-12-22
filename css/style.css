@@ -545,7 +545,7 @@ body.theme-light .popover{background:#fff}
 .msg-author{display:inline-flex;align-items:center}
 .msg .avatar-col{position:absolute;left:16px;top:2px;width:40px;height:40px}
 .msg .avatar-col button{padding:0;display:block}
-.msg-meta{transform:none}
+.msg-meta{transform:translateY(-2px)}
 
 .voice-stage{background:#000}
 .voice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;padding:16px}
@@ -557,3 +557,12 @@ body.theme-light .popover{background:#fff}
 .vc-btn{width:52px;height:52px;border-radius:50%;background:#2b2d31;color:#fff;display:grid;place-items:center}
 .vc-btn.off{background:#f23f43}
 .vc-btn.leave{background:#f23f43;transform:rotate(135deg)}
+
+/* v57 audit fixes: frame must not cover the author name; name centred on avatar */
+.msg{padding-left:86px}
+.msg .avatar-col{left:18px}
+.msg-meta{transform:translateY(2px)}
+.embed-card{white-space:normal}
+.e-title{display:block}
+.user-panel{padding-left:12px}
+.user-panel .who{padding-left:8px}

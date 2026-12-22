@@ -422,10 +422,7 @@ function currentMessages(){
 function linkEmbed(text){const lm=String(text||"").match(/https?:\/\/([^\s/]+)([^\s]*)/);
  if(!lm)return"";
  const isImg=/\.(png|jpe?g|gif|webp)(\?|$)/i.test(lm[0]);
- return `<div class="embed-card"><div class="e-site">${esc(lm[1])}</div>
-  <a class="e-title" href="${esc(lm[0])}" target="_blank" rel="noopener">${esc(decodeURIComponent(lm[2]||"/"))}</a>
-  ${isImg?`<img src="${esc(lm[0])}" style="max-width:400px;border-radius:8px;margin-top:8px" loading="lazy">`:""}
-  <div style="color:var(--muted);font-size:13px">リンクプレビュー</div></div>`}
+ return `<div class="embed-card"><div class="e-site">${esc(lm[1])}</div><a class="e-title" href="${esc(lm[0])}" target="_blank" rel="noopener">${esc(decodeURIComponent(lm[2]||"/"))}</a>${isImg?`<img src="${esc(lm[0])}" style="max-width:400px;border-radius:8px;margin-top:8px" loading="lazy">`:""}<div style="color:var(--muted);font-size:13px">リンクプレビュー</div></div>`}
 function canModerate(){const sv=server();if(!sv)return false;
  if(me()?.admin||sv.owner===myId())return true;
  const myRoles=(sv.memberRoles||{})[myId()]||[];
@@ -776,9 +773,7 @@ function threadHTML(){
   <div><div>${nameHTML(u)} <span style="color:var(--faint);font-size:11px">${fmtTime(m.time)}</span></div>
   ${m.title?`<div style="font-weight:700;margin:4px 0">${esc(m.title)}</div>`:""}
   <div class="msg-text">${md(m.text)}${(()=>{const lm=m.text.match(/https?:\/\/([^\s/]+)([^\s]*)/);
-   return lm?`<div class="embed-card"><div class="e-site">${esc(lm[1])}</div>
-    <a class="e-title" href="${esc(lm[0])}" target="_blank" rel="noopener">${esc(decodeURIComponent(lm[2]||"/"))}</a>
-    <div style="color:var(--muted);font-size:14px">リンクプレビュー</div></div>`:""})()}</div></div></div>
+   return lm?`<div class="embed-card"><div class="e-site">${esc(lm[1])}</div><a class="e-title" href="${esc(lm[0])}" target="_blank" rel="noopener">${esc(decodeURIComponent(lm[2]||"/"))}</a><div style="color:var(--muted);font-size:14px">リンクプレビュー</div></div>`:""})()}</div></div></div>
  <div class="date-div">${(m.thread||[]).length}件の返信</div>
  ${(m.thread||[]).map(r=>{const ru=state.users[r.author];return `
   <div style="display:flex;gap:10px;padding:6px 0">${avatarHTML(ru,32)}
