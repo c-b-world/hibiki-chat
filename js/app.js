@@ -2394,11 +2394,11 @@ function syncProfile(){
  clearTimeout(profileSyncTimer);
  profileSyncTimer=setTimeout(async()=>{
    const u=me();
-   try{await api("/api/me","PATCH",{displayName:u.name,profile:{
+   try{const r=await api("/api/me","PATCH",{displayName:u.name,username:u.username,profile:{
      avatar:u.avatar&&u.avatar.length<400000?u.avatar:"",color:u.color,frame:u.frame,grad:u.grad,
      gradAnim:u.gradAnim,glow:u.glow,badges:u.badges,statusText:u.statusText,bio:u.bio,
      banner:u.banner,bannerImg:u.bannerImg&&u.bannerImg.length<400000?u.bannerImg:"",
-     activity:u.activity,nameplate:u.nameplate,effect:u.effect}})}catch(e){}
+     activity:u.activity,nameplate:u.nameplate,effect:u.effect}});if(r.user)u.username=r.user.username}catch(e){toast(e.message);bootstrapOnline().catch(()=>{})}
  },700);
 }
 function authModal(tab="login"){

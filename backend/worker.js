@@ -425,8 +425,16 @@ export default {
     }
     if (path === "/api/me" && req.method === "PATCH") {
       const profile = { ...(JSON.parse(me.profile || "{}")), ...(body.profile || {}) };
-      await env.DB.prepare("UPDATE users SET display_name=?, profile=? WHERE id=?")
-        .bind(String(body.displayName || me.display_name).slice(0, 32), JSON.stringify(profile), me.id).run();
+      let username = me.username;
+      if (body.username && String(body.username).trim().toLowerCase() !== me.username) {
+        username = String(body.username).trim().toLowerCase();
+        if (!/^[a-z0-9_]{3,24}$/.test(username)) return err("ユーザー名は英数字と_で3〜24文字にしてください");
+        const taken = await env.DB.prepare("SELECT id FROM users WHERE username=? AND id<>?")
+          .bind(username, me.id).first();
+        if (taken) return err("そのユーザー名は使われています", 409);
+      }
+      await env.DB.prepare("UPDATE users SET display_name=?, username=?, profile=? WHERE id=?")
+        .bind(String(body.displayName || me.display_name).slice(0, 32), username, JSON.stringify(profile), me.id).run();
       const u = publicUser(await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(me.id).first());
       await broadcast(env, { type: "user-update", user: u });
       return json({ user: u });
