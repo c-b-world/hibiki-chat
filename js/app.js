@@ -209,7 +209,8 @@ function syncServerExtras(){
  const sv=server();if(!sv)return;
  const extras={roles:(sv.roles||[]).filter((r,i,arr)=>arr.findIndex(x=>x.id===r.id)===i),events:sv.events,invites:sv.invites,webhooks:sv.webhooks,
    audit:(sv.audit||[]).slice(0,50),emojis:sv.emojis,automod:sv.automod,bans:sv.bans,
-   memberRoles:sv.memberRoles,everyonePerms:sv.everyonePerms||{}};
+   memberRoles:sv.memberRoles,everyonePerms:sv.everyonePerms||{},
+   channelLayout:sv.categories.map(c=>[c.name,c.channels.map(x=>x.id)])};
  const hash=sv.id+JSON.stringify(extras);
  if(hash===extrasHash)return;
  extrasHash=hash;
@@ -2316,11 +2317,20 @@ function applyBootstrap(data,selectServerId){
  const prevView=state.view,prevServer=state.activeServer,prevChannel=state.activeChannel;
  state.online=true;state.myId=data.me.id;state.coins=data.me.coins||0;extrasHash="";
  state.users=data.users;state.servers=data.servers;
+ try{state.servers.forEach(sv=>{const saved=sv.channelLayout;if(!saved)return;
+    const byId={};sv.categories.forEach(c=>c.channels.forEach(ch=>byId[ch.id]=ch));
+    const used=new Set();const cats=[];
+    saved.forEach(([name,ids])=>{const chans=ids.map(id=>byId[id]).filter(Boolean);
+      chans.forEach(ch=>used.add(ch.id));cats.push({id:"cat-"+name,name,channels:chans})});
+    sv.categories.forEach(c=>{const rest=c.channels.filter(ch=>!used.has(ch.id));
+      if(rest.length){const ex=cats.find(x=>x.name===c.name);
+        if(ex)ex.channels.push(...rest);else cats.push({id:c.id,name:c.name,channels:rest})}});
+    if(cats.length)sv.categories=cats})}catch(e){}
  try{const layout=JSON.parse(localStorage.getItem("hibiki-layout")||"{}");
   if(layout.serverOrder)state.serverOrder=layout.serverOrder;
   state.servers.forEach(sv=>{
     if(layout.boosts&&layout.boosts[sv.id]!=null)sv.boost=Math.max(sv.boost||0,layout.boosts[sv.id]);
-    const saved=(layout.channels||{})[sv.id];
+    const saved=sv.channelLayout?null:(layout.channels||{})[sv.id];
     if(saved){const byId={};sv.categories.forEach(c=>c.channels.forEach(ch=>byId[ch.id]=ch));
       const used=new Set();const cats=[];
       saved.forEach(([name,ids])=>{const chans=ids.map(id=>byId[id]).filter(Boolean);

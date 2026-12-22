@@ -392,7 +392,7 @@ export default {
           invites: extras.invites || [{ code: s.invite, uses: 0, max: 0 }],
           webhooks: extras.webhooks || [],
           automod: extras.automod || JSON.parse(s.automod || "[]"), bans: extras.bans || [],
-          everyonePerms: extras.everyonePerms || {},
+          everyonePerms: extras.everyonePerms || {}, channelLayout: extras.channelLayout || null,
         });
       }
       const chanIds = servers.flatMap((s) => s.categories.flatMap((c) => c.channels.map((x) => x.id)));
