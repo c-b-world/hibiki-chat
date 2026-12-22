@@ -106,7 +106,7 @@ const BG_PRESETS=[
  ["フォレスト","linear-gradient(135deg,#0b2e1f,#14532d,#166534)"],["サクラ","linear-gradient(135deg,#3b1230,#7a1f4d,#ff9ecb)"],
  ["ギャラクシー","radial-gradient(circle at 20% 20%,#7b5cff 0,transparent 40%),radial-gradient(circle at 80% 10%,#00e5ff 0,transparent 35%),linear-gradient(160deg,#070714,#1a1033)"],
  ["キャンディ","linear-gradient(135deg,#ff9ecb,#a855f7,#00c6ff)"],["エンバー","linear-gradient(135deg,#1a0505,#571c0c,#ff7a18)"]];
-const FRAMES=[["none","なし"],["neon","ネオン"],["gold","ゴールド"],["sakura","サクラ"],["galaxy","ギャラクシー"],["rainbow","レインボー"],["fire","ファイア"],["ice","アイス"],["cat","ねこみみ"],["crown","クラウン"],["star","スター"],["heart","ハート"]];
+const FRAMES=[["none","なし"],["neon","ネオン"],["gold","ゴールド"],["sakura","サクラ"],["galaxy","ギャラクシー"],["rainbow","レインボー"],["fire","ファイア"],["ice","アイス"],["cat","ねこみみ"],["crown","クラウン"],["star","スター"],["heart","ハート"],["angel","天使の羽（ひびきっち限定）"]];
 const EMOJIS=REACTION_ICONS.map(x=>x[0]);
 const EMOJI_CATS=[["顔",0x1F600,0x1F64F],["ジェスチャー・体",0x1F440,0x1F4AA],
 ["人",0x1F466,0x1F487],["動物・自然",0x1F400,0x1F43F],["食べ物",0x1F34F,0x1F37F],
@@ -290,6 +290,7 @@ function avatarHTML(u,size=40,presence=true){
  <span class="avatar ${u.animatedAvatar?"animated":""}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.44)}px;background:${u.avatar?"transparent":`linear-gradient(135deg,${u.color},${u.grad?u.grad[1]:u.color})`}">
  ${u.avatar?`<img src="${u.avatar}" alt="">`:patternSVG(u.username||u.name)+`<span class="initial">${esc((u.name||"?").slice(0,1))}</span>`}</span>
  ${u.frame&&u.frame!=="none"?`<span class="frame frame-${u.frame}"></span>`:""}
+ ${u.frame==="angel"?`<svg class="angel-wings" viewBox="0 0 100 60"><path d="M48 30C30 8 12 4 2 10c8 4 10 8 6 12 10-2 14 2 12 8 10-4 20-2 28 4z" fill="#fff" stroke="#ffd700"/><path d="M52 30c18-22 36-26 46-20-8 4-10 8-6 12-10-2-14 2-12 8-10-4-20-2-28 4z" fill="#fff" stroke="#ffd700"/></svg>`:""}
  ${decoIcon?`<span class="frame-deco" style="top:-22%;right:-22%;color:#fff">${icon(decoIcon,Math.max(13,Math.round(size*.42)))}</span>`:""}
  ${presence?`<span class="presence ${u.status}"></span>`:""}</span>`}
 
@@ -1748,7 +1749,7 @@ document.addEventListener("click",e=>{
  case "voice-video":toggleVideo();break;
  case "voice-share":toggleScreen();break;
  /* 設定 */
- case "set-frame":me().frame=id;save();render();syncProfile();settingsModal("profile");break;
+ case "set-frame":if(id==="angel"&&!me()?.admin){toast("天使の羽フレームはひびきっち限定です");break}me().frame=id;save();render();syncProfile();settingsModal("profile");break;
  case "set-grad":me().grad=[t.dataset.a,t.dataset.b];save();render();syncProfile();settingsModal("profile");break;
  case "grad-add":{const u=me();if(u.grad.length<10)u.grad.push(u.grad[u.grad.length-1]);
    save();syncProfile();settingsModal("profile");break}
