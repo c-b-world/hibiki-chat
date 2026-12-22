@@ -1226,9 +1226,11 @@ function channelModal(catId,editId){
  ${c?`<div class="field"><label>チャンネル権限（ロール別）</label>
   ${(s.roles||[]).map(r=>`<div class="quest-row" style="padding:10px 12px">
     <span style="flex:1"><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${r.color}"></i> ${esc(r.name)}</span>
-    ${[["view","閲覧"],["send","送信"],["react","リアクション"]].map(([k,l])=>
-      `<button class="tag" data-action="chan-perm" data-id="${c.id}" data-role="${r.id}" data-perm="${k}"
-        style="cursor:pointer;${(c.perms?.[r.id]?.[k]!==false)?"background:var(--accent);color:#fff":""}">${l}</button>`).join("")}
+    ${[["view","閲覧"],["send","送信"],["react","リアクション"]].map(([k,l])=>{const v=c.perms?.[r.id]?.[k];
+      const mark=v===true?"✓":v===false?"✕":"−";
+      const bg=v===true?"background:#23a55a;color:#fff":v===false?"background:#f23f43;color:#fff":"";
+      return `<button class="tag" data-action="chan-perm" data-id="${c.id}" data-role="${r.id}" data-perm="${k}"
+        title="クリックで 許可→中立→拒否" style="cursor:pointer;${bg}">${mark} ${l}</button>`}).join("")}
    </div>`).join("")}</div>`:""}
  <input type="hidden" id="ch-cat" value="${catId||""}"><input type="hidden" id="ch-edit" value="${editId||""}">`,
  `${c?`<button class="btn red" data-action="delete-channel" data-id="${c.id}" style="margin-right:auto">削除</button>`:""}
@@ -2027,7 +2029,8 @@ document.addEventListener("click",e=>{
  case "toggle-nsfw":t.classList.toggle("on");break;
  case "chan-perm":{const ch=allChannels(s).find(x=>x.id===id);if(!ch)break;
    ch.perms=ch.perms||{};ch.perms[t.dataset.role]=ch.perms[t.dataset.role]||{};
-   const k=t.dataset.perm;ch.perms[t.dataset.role][k]=ch.perms[t.dataset.role][k]===false?true:false;
+   const k=t.dataset.perm;const cur=ch.perms[t.dataset.role][k];
+   ch.perms[t.dataset.role][k]=cur===undefined?true:cur===true?false:undefined;
    save();channelModal(null,id);toast("チャンネル権限を更新しました");break}
  case "role-perm":{const r=(s.roles||[]).find(x=>x.id===id);if(!r)break;
    r.perms=r.perms||{};r.perms[t.dataset.perm]=!r.perms[t.dataset.perm];
