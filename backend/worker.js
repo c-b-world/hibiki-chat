@@ -145,13 +145,7 @@ async function ensureSeed(env) {
           "SELECT id FROM messages WHERE channel_id=? AND text LIKE '# お知らせ%'").bind(newsCh.id).first();
         if (!has) await env.DB.prepare(
           "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at,pinned) VALUES(?,?,?,?,?,?,?,1)")
-          .bind(uid(), newsCh.id, "hibiki_bot", "# お知らせ
-Hibikiへようこそ！
-- `1コメント = 1コイン`
-- ブーストは `250コイン`
-- 名前グラデーションは `最大10色`
-- `Ctrl+/` でショートカット一覧
-- `#部屋名` で部屋へリンク、`@名前` でメンション", "{}", "[]", now()).run();
+          .bind(uid(), newsCh.id, "hibiki_bot", "# お知らせ\nHibikiへようこそ！\n- `1コメント = 1コイン`\n- ブーストは `250コイン`\n- 名前グラデーションは `最大10色`\n- `Ctrl+/` でショートカット一覧\n- `#部屋名` で部屋へリンク、`@名前` でメンション", "{}", "[]", now()).run();
       }
     }
     return;
