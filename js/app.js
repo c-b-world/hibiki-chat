@@ -487,7 +487,7 @@ function composerHTML(placeholder){
   <button class="comp-btn" data-action="effect" title="メッセージエフェクト">${icon("wand",21)}</button>
   <button class="comp-btn send" data-action="send" title="送信">${icon("send",19)}</button>
  </div>
- <div class="slash-hint">Enterで送信 ・ Shift+Enterで改行 ・ /help でコマンド</div></div>`}
+ <div class="slash-hint">Enterで送信 ・ Shift+Enterで改行 ・ /help でコマンド ・ **太字** *斜体* ||ネタバレ|| #部屋名 @メンション</div></div>`}
 function renderMain(){
  const el=$("#main");
  const bg=state.settings.bgImage?`background-image:url(${state.settings.bgImage})`
@@ -615,7 +615,7 @@ function renderMain(){
  </div>
  <div class="typing">${ui.typing?`<span class="dots"><i></i><i></i><i></i></span> <b>${esc(state.users[ui.typing].name)}</b> が入力中…`:""}</div>
  ${composerHTML("#"+c.name+" へメッセージを送信")}`;
- scrollBottom();
+ if(ui.keepScroll!=null){const m=$("#messages");if(m)m.scrollTop=ui.keepScroll;ui.keepScroll=null}else scrollBottom();
 }
 function scrollBottom(){const m=$("#messages");if(m)m.scrollTop=m.scrollHeight}
 function renderMembers(){
@@ -1725,7 +1725,7 @@ document.addEventListener("click",e=>{
   if(isOnline())api("/api/messages/"+id,"PATCH",{pinned:m.pinned}).catch(()=>{});
   toast(m.pinned?"ピン留めしました":"ピン留めを解除しました");break}
  case "edit-msg":ui.editing=id;renderMain();$("#edit-box")?.focus();break;
- case "delete-msg":{if(!e.ctrlKey&&!confirm("このメッセージを削除しますか？（Ctrlを押しながらだと確認なし）"))break;
+ case "delete-msg":{ui.keepScroll=$("#messages")?.scrollTop;if(!e.ctrlKey&&!confirm("このメッセージを削除しますか？（Ctrlを押しながらだと確認なし）"))break;
   if(state.view==="dm")state.dms[state.activeDM]=state.dms[state.activeDM].filter(x=>x.id!==id);
   else state.messages[state.activeChannel]=state.messages[state.activeChannel].filter(x=>x.id!==id);
   save();renderMain();

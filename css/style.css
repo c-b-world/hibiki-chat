@@ -572,3 +572,8 @@ body.theme-light .popover{background:#fff}
 .msg-meta{transform:translateY(-2px)}
 .msg{padding-left:86px}
 .msg-author{font-weight:800}
+
+.composer-wrap{padding:0 16px 12px}
+.composer{min-height:52px}
+#composer{font-size:16px;padding:14px 4px}
+.slash-hint{font-size:12px;color:var(--faint);padding:6px 4px 0}
