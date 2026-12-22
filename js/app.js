@@ -379,7 +379,7 @@ function renderSidebar(){
   <div class="boost-track"><div class="boost-fill" style="width:${Math.min(100,(s.boost||0)*9)}%"></div></div></div>
  <div class="channels">
  ${s.categories.map(cat=>`
-  <button class="cat-row" data-action="toggle-cat" data-id="${cat.id}"><span>${cat.collapsed?"›":""}</span><span>${esc(cat.name)}</span>
+  <button draggable="true" class="cat-row" data-action="toggle-cat" data-id="${cat.id}"><span>${cat.collapsed?"›":""}</span><span>${esc(cat.name)}</span>
    <span class="cat-add" data-action="add-channel" data-id="${cat.id}" title="チャンネルを作成">${icon("plus",16)}</span></button>
   ${cat.collapsed?"":cat.channels.map(c=>`
    <button draggable="true" class="chan ${state.activeChannel===c.id?"active":""} ${c.unread?"unread":""} ${state.mutedChannels.includes(c.id)?"muted-chan":""}" data-action="open-channel" data-id="${c.id}">
@@ -1987,6 +1987,10 @@ document.addEventListener("click",e=>{
    const name=prompt("フォルダ名","新しいフォルダ");if(!name)break;
    state.folders.push({id:uid(),name,color:"#5865f2",serverIds:[id],open:true});
    closePopover();save();render();toast("フォルダを作成しました");break}
+ case "copy-msg":{const m=currentMessages().find(x=>x.id===id);
+   navigator.clipboard?.writeText(m?m.text:"");closePopover();toast("コピーしました");break}
+ case "copy-id":navigator.clipboard?.writeText(id);closePopover();toast("IDをコピーしました");break;
+ case "mark-unread":{const c=channel();if(c)c.unread=(c.unread||0)+1;closePopover();save();render();break}
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -2062,6 +2066,9 @@ document.addEventListener("contextmenu",e=>{
     <button data-action="forward" data-id="${id}">転送</button>
     <button data-action="pin" data-id="${id}">ピン留め</button>
     <button data-action="speak" data-id="${id}">読み上げ</button>
+    <button data-action="copy-msg" data-id="${id}">テキストをコピー</button>
+    <button data-action="mark-unread" data-id="${id}">未読にする</button>
+    <button data-action="copy-id" data-id="${id}">メッセージIDをコピー</button>
     <button class="danger" data-action="delete-msg" data-id="${id}">メッセージを削除</button>`);return}
  if(serverEl){e.preventDefault();state.activeServer=serverEl.dataset.id;state.view="server";render();
    popoverAt(e.clientX,e.clientY,`
@@ -2123,15 +2130,23 @@ function confetti(){if(state.settings.reduceMotion)return;
   ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore()});
  if(++frames<170)requestAnimationFrame(tick);else cv.remove()})();
 }
-let dragServerId=null,dragChannelId=null;
+let dragServerId=null,dragChannelId=null,dragCatId=null;
 document.addEventListener("dragstart",e=>{
  const b=e.target.closest("[data-action='open-server']");if(b)dragServerId=b.dataset.id;
- const ch=e.target.closest("[data-action='open-channel']");if(ch)dragChannelId=ch.dataset.id});
+ const ch=e.target.closest("[data-action='open-channel']");if(ch)dragChannelId=ch.dataset.id;
+ const cat=e.target.closest("[data-action='toggle-cat']");if(cat)dragCatId=cat.dataset.id});
 document.addEventListener("dragover",e=>{
  if(dragChannelId&&e.target.closest("[data-action='open-channel']")){e.preventDefault();return}
  const item=e.target.closest(".rail-item");if(!item||!dragServerId)return;e.preventDefault();
  $$(".rail-item").forEach(x=>x.classList.remove("drag-over"));item.classList.add("drag-over")});
 document.addEventListener("drop",e=>{
+ if(dragCatId){const target=e.target.closest("[data-action='toggle-cat']");const sv=server();
+   if(target&&sv&&target.dataset.id!==dragCatId){e.preventDefault();
+     const from=sv.categories.findIndex(x=>x.id===dragCatId);
+     const to=sv.categories.findIndex(x=>x.id===target.dataset.id);
+     const [moved]=sv.categories.splice(from,1);sv.categories.splice(to,0,moved);
+     save();render();toast("カテゴリの並びを変えました")}
+   dragCatId=null;return}
  if(dragChannelId){const target=e.target.closest("[data-action='open-channel']");
    const sv=server();
    if(target&&sv&&target.dataset.id!==dragChannelId){e.preventDefault();
