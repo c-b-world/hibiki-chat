@@ -529,3 +529,8 @@ body.theme-light .popover{background:#fff}
 #rail{padding-bottom:60px}
 .sidebar{padding-bottom:52px}
 @media(max-width:900px){.user-panel,.voice-conn{width:100%}}
+.members.hidden{display:none!important;width:0;padding:0;background:transparent}
+.msg .avatar-wrap{overflow:visible}
+.msg:hover .avatar-wrap,.msg .avatar{transform:none}
+.frame-rainbow,.frame-neon,.frame-sakura,.frame-fire,.frame-ice,.frame-galaxy,.frame-crown{box-sizing:border-box}
+.avatar-wrap .avatar{max-width:100%}
