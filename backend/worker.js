@@ -131,8 +131,20 @@ async function ensureSeed(env) {
         await env.DB.prepare(
           "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at,pinned) VALUES(?,?,?,?,?,?,?,1)")
           .bind(uid(), cid, "hibiki_bot",
-            "# Hibiki 公式サーバーのルール\n- 楽しく話そう\n- 荒らし・スパム禁止\n- 個人情報は貼らない\n- 困ったら管理者に相談してね",
+            "# Hibiki 公式サーバーのルール\n- 楽しく話そう。相手を尊重してね\n- 荒らし・スパム・連投禁止\n- 個人情報（住所・電話番号など）は貼らない\n- 宣伝は許可された場所だけ\n- 困ったら管理人・モデレーターに相談してね\n- ルール違反はメッセージ削除やタイムアウトの対象になります",
             "{}", "[]", now()).run();
+      } else {
+        await env.DB.prepare("UPDATE messages SET text=? WHERE channel_id=? AND author_id='hibiki_bot'")
+          .bind("# Hibiki 公式サーバーのルール\n- 楽しく話そう。相手を尊重してね\n- 荒らし・スパム・連投禁止\n- 個人情報（住所・電話番号など）は貼らない\n- 宣伝は許可された場所だけ\n- 困ったら管理人・モデレーターに相談してね\n- ルール違反はメッセージ削除やタイムアウトの対象になります", rule.id).run();
+      }
+      const newsCh = await env.DB.prepare(
+        "SELECT id FROM channels WHERE server_id=? AND name='お知らせ'").bind(official.id).first();
+      if (newsCh) {
+        const has = await env.DB.prepare(
+          "SELECT id FROM messages WHERE channel_id=? AND text LIKE '# お知らせ%'").bind(newsCh.id).first();
+        if (!has) await env.DB.prepare(
+          "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at,pinned) VALUES(?,?,?,?,?,?,?,1)")
+          .bind(uid(), newsCh.id, "hibiki_bot", "# お知らせ\nHibikiへようこそ！\n- 1コメントで1コイン貯まります\n- ブーストは250コイン\n- 名前グラデーションは最大10色まで\n- Ctrl+/ でショートカット一覧\n- #部屋名 で部屋へリンク、@名前でメンション\n楽しく使ってね！", "{}", "[]", now()).run();
       }
     }
     return;
