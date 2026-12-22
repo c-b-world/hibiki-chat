@@ -22,7 +22,7 @@ const ICONS={
  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
  micOff:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/>',
  phones:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
- gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+ gear:'<path fill="currentColor" stroke="none" d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4L9.6 5a7.7 7.7 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>',
  pin:'<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/>',
  users:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 15c2 .7 3 2.3 3 5"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
@@ -144,7 +144,7 @@ function seed(){
  const messages={};
  messages[ch(0,0,0)]=[
  M("hibiki_bot","**Hibiki** へようこそ！サーバーは左の丸アイコンから切り替え、＋で新規作成できます。`/help` でコマンド一覧。",180,{reactions:{"party":["rin","mugi"],"":["me"]},pinned:true}),
- M("kinako","名前グラデーションとアイコンフレーム、設定（左下の）から変えられるようにしたよ",170),
+ M("kinako","名前グラデーションとアイコンフレーム、設定（左下の歯車）から変えられるようにしたよ",170),
  M("sora","背景も変えられるの強い。ギャラクシー背景にしたら一気にDiscord Nitro感出る",165,{reactions:{"flame":["me","kinako"]}}),
  M("rin","わたしの名前、グラデーション動いてるでしょ？アニメーションONにすると流れるよ",160),
  M("mugi","サーバー何個まで作れるの？",150),
@@ -1088,7 +1088,7 @@ function maybeReply(){
  if(!pool.length)return; who=pool[Math.floor(Math.random()*pool.length)]}
  setTimeout(()=>{ui.typing=who;renderMain();
  setTimeout(()=>{ui.typing=null;
-  const text=state.users[who].bot?"コマンドは `/help`、プロフィール設定は左下のからどうぞ！"
+  const text=state.users[who].bot?"コマンドは `/help`、プロフィール設定は左下の歯車からどうぞ！"
                  :REPLIES[Math.floor(Math.random()*REPLIES.length)];
   const m={id:uid(),author:who,text,time:now(),reactions:{}};
   if(state.view==="dm")state.dms[state.activeDM].push(m);
@@ -1243,7 +1243,7 @@ document.addEventListener("click",e=>{
    if(state.voice&&state.voice.channelId===cid){leaveVoice()}
    else joinVoice(cid);break}
  case "emoji":{const r=t.getBoundingClientRect();
-  popoverAt(r.right-424,r.top-440,`<div class="pop-head">絵文字</div>
+  popoverAt(r.right-424,r.top-496,`<div class="pop-head">絵文字</div>
    <div class="emoji-grid msg-emoji-grid">${MSG_EMOJIS.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>
    <div class="pop-head">オリジナルアイコン</div>
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
