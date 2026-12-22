@@ -593,3 +593,5 @@ body.theme-light .popover{background:#fff}
 .md-ol::before{content:attr(data-n) ".";left:0}
 .msg-text code{background:var(--panel);border-radius:4px;padding:1px 5px;margin:0 2px;font-family:ui-monospace,monospace;font-size:.92em;white-space:nowrap}
 .codeblock{background:var(--panel);border-radius:8px;padding:10px 12px;margin:4px 0;white-space:pre-wrap;font-family:ui-monospace,monospace}
+#composer{font-family:"Zen Kaku Gothic New",sans-serif;letter-spacing:0}
+.msg-text{font-family:"Zen Kaku Gothic New",sans-serif}
