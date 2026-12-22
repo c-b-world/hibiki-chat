@@ -639,7 +639,10 @@ function renderMembers(){
   ${avatarHTML(u,32)}<span style="min-width:0"><div class="mname">${nameHTML(u)}${s.tag?` <span class="server-tag">${icon("cat",11)} ${esc(s.tag)}</span>`:""} ${s.owner===id?'<span class="crown" title="サーバーオーナー"></span>':""} ${u.bot?'<span class="bot-tag">BOT</span>':""}</div>
   ${u.statusText?`<div class="mstatus">${esc(u.statusText)}</div>`:""}</span></button>`}).join("")}`).join("");
 }
-function render(){
+function syncUrlId(){try{const sv=server(),ch=channel();
+  const target=ch?hibikiId("channel",ch.id):sv?hibikiId("server",sv.id):"";
+  if(target&&location.hash!=="#"+target)history.replaceState(null,"","#"+target)}catch(e){}}
+function render(){syncUrlId();
  document.querySelector(".ac-pop")?.remove();
  document.body.className="theme-"+state.settings.theme+(state.settings.compact?" compact":"");
  document.documentElement.style.setProperty("--accent",state.settings.accent);
