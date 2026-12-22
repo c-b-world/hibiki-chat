@@ -294,7 +294,8 @@ function md(text){
   .replace(/:([a-zA-Z0-9_]+):/g,(m,n)=>{
    if(ICONS[n]&&REACTION_ICONS.some(x=>x[0]===n))return icon(n,19);
    const e=(server()?.emojis||[]).find(x=>x.name===n);
-   return e?`<span class="custom-emoji" title=":${n}:">${esc(e.emoji)}</span>`:m});
+   return e?(e.img?`<img class="custom-emoji-img" src="${e.img}" title=":${n}:" alt=":${n}:">`
+     :`<span class="custom-emoji" title=":${n}:">${esc(e.emoji)}</span>`):m});
  return h}
 const chanIcon=(t,size=19)=>icon({text:"hash",announce:"mega",voice:"volume",forum:"forum",stage:"mic"}[t]||"hash",size);
 
@@ -343,7 +344,7 @@ function renderSidebar(){
   <button class="chan ${state.view==="premium"?"active":""}" data-action="go-view" data-id="premium"><span class="hash">${icon("gem")}</span><span class="cname">Hibiki Premium</span><span class="free-tag">全無料</span></button>
     <button class="chan ${state.view==="apps"?"active":""}" data-action="go-view" data-id="apps"><span class="hash">${icon("bot")}</span><span class="cname">アプリ / Bot</span></button>
   </div>
-  <div class="dm-label">ダイレクトメッセージ <button data-action="new-dm" title="新しいDM">＋</button></div>
+  <div class="dm-label">ダイレクトメッセージ <button data-action="group-dm" title="グループDMを作成" title="新しいDM">＋</button></div>
   ${dms.filter(id=>!ui.dmSearch||state.users[id].name.includes(ui.dmSearch)).map(id=>{const u=state.users[id];
    return `<button class="dm-item ${state.view==="dm"&&state.activeDM===id?"active":""}" data-action="open-dm" data-id="${id}">
    ${avatarHTML(u,32)}<span style="min-width:0"><div class="mname">${nameHTML(u)}</div>
@@ -516,7 +517,15 @@ function renderMain(){
  }
  if(c.type==="forum"){renderForum(el,bgDiv,s,c);return}
  let list=currentMessages();
- const shown=ui.search?list.filter(m=>m.text.toLowerCase().includes(ui.search.toLowerCase())):list;
+ const shown=ui.search?list.filter(m=>{
+   let q=ui.search.toLowerCase();
+   const from=q.match(/from:(\S+)/),has=q.match(/has:(\S+)/);
+   if(from){const u=Object.values(state.users).find(x=>x.name.toLowerCase().includes(from[1])||x.username.toLowerCase().includes(from[1]));
+     if(!u||m.author!==u.id)return false;q=q.replace(from[0],"").trim()}
+   if(has){if(has[1]==="image"&&!m.image)return false;
+     if(has[1]==="link"&&!/https?:/.test(m.text))return false;
+     if(has[1]==="pin"&&!m.pinned)return false;q=q.replace(has[0],"").trim()}
+   return !q||m.text.toLowerCase().includes(q)}):list;
  el.innerHTML=bgDiv+`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
   <span class="hash">${chanIcon(c.type)}</span><h1>${esc(c.name)}</h1>
   ${c.topic?`<span class="topic">${esc(c.topic)}</span>`:""}
@@ -526,7 +535,7 @@ function renderMain(){
   <button class="icon-btn" data-action="inbox" title="受信トレイ（メンション）">${icon("inbox",19)}</button>
   <button class="icon-btn" data-action="pins" title="ピン留め">${icon("pin",18)}</button>
   <button class="icon-btn" data-action="toggle-members" title="メンバーリスト">${icon("users",19)}</button>
-  <input class="head-search" placeholder="検索" data-input="search" value="${esc(ui.search)}">
+  <input class="head-search" placeholder="検索（from:名前 has:image）" data-input="search" value="${esc(ui.search)}">
   </div></div>
  ${ui.search?`<div class="search-banner">「${esc(ui.search)}」の検索結果：${shown.length}件
   <button class="btn ghost" data-action="clear-search" style="margin-left:auto;padding:2px 8px">クリア</button></div>`:""}
@@ -688,6 +697,8 @@ function threadHTML(){
  <div class="empty">元のメッセージが見つかりません</div>`;
  const u=state.users[m.author];
  return `<div class="thread-head"> ${esc(m.title||"スレッド")}
+ <button class="icon-btn" data-action="thread-rename" data-id="${m.id}" title="名前を変更">${icon("edit",16)}</button>
+ <button class="icon-btn" data-action="thread-archive" data-id="${m.id}" title="アーカイブ">${icon("check",16)}</button>
  <button class="icon-btn" data-action="close-thread" style="margin-left:auto">${icon("x",18)}</button></div>
  <div class="thread-body">
  <div style="display:flex;gap:10px;margin-bottom:12px">${avatarHTML(u,36)}
@@ -892,7 +903,13 @@ function serverSettingsModal(tab){
   <span class="avatar" style="width:34px;height:34px;background:linear-gradient(135deg,${r.grad?r.grad[0]:r.color},${r.grad?r.grad[1]:r.color})"></span>
   <div style="flex:1"><b>${esc(r.name)}</b><div style="color:var(--muted);font-size:12px">
    ${Object.values(s.memberRoles).filter(v=>v.includes(r.id)).length} 人</div></div>
-  <button class="btn gray" data-action="delete-role" data-id="${r.id}">削除</button></div>`).join("")}
+  <button class="btn gray" data-action="delete-role" data-id="${r.id}">削除</button></div>
+  <div style="display:flex;gap:5px;flex-wrap:wrap;margin:-4px 0 12px">
+   ${[["admin","管理者"],["manageChannels","チャンネル管理"],["kick","キック"],["ban","BAN"],
+      ["mentionEveryone","@everyone"],["hoist","メンバー一覧に分けて表示"],["mentionable","メンション可能"]]
+     .map(([k,l])=>`<button class="tag" data-action="role-perm" data-id="${r.id}" data-perm="${k}"
+       style="cursor:pointer;${r.perms?.[k]?"background:var(--accent);color:#fff":""}">${l}</button>`).join("")}
+  </div>`).join("")}
  <div style="display:flex;gap:8px;align-items:center;margin-top:14px">
   <input type="text" id="role-name" placeholder="新しいロール名" style="flex:1;background:var(--rail);border:0;border-radius:4px;padding:10px;outline:none">
   <input type="color" id="role-c1" value="#00c6ff"><input type="color" id="role-c2" value="#a855f7">
@@ -905,6 +922,9 @@ function serverSettingsModal(tab){
   <input type="text" id="emoji-name" placeholder="名前 (英数字)" style="flex:1;background:var(--rail);border:0;border-radius:4px;padding:10px;outline:none">
   <input type="text" id="emoji-char" placeholder="表示文字" maxlength="4" style="width:90px;background:var(--rail);border:0;border-radius:4px;padding:10px;outline:none">
   <button class="btn" data-action="add-emoji">追加</button></div>
+ <div class="field" style="margin-top:14px"><label>絵文字画像をアップロード</label>
+  <input type="file" id="emoji-img" accept="image/*">
+  <div class="hint">名前欄に入力した名前で登録されます（256KB以下目安）</div></div>
  <p style="color:var(--muted);font-size:13px;margin-top:10px">メッセージで <code>:名前:</code> と打つと変換されます。リアクションピッカーにも出ます。</p>`;
  }else if(t==="members"){
  body=`<h3>メンバー管理</h3>
@@ -1016,9 +1036,21 @@ function channelModal(catId,editId){
  openModal(modalShell(c?"チャンネル設定":"チャンネルを作成",`
  <div class="field"><label>チャンネル名</label><input type="text" id="ch-name" value="${esc(c?c.name:"")}" placeholder="新しいチャンネル" maxlength="40"></div>
  <div class="field"><label>種類</label><select id="ch-type">
-  ${[["text","# テキスト"],["announce"," アナウンス"],["voice"," ボイス"],["forum"," フォーラム"]].map(([v,l])=>
+  ${[["text","# テキスト"],["announce"," アナウンス"],["voice"," ボイス"],["stage"," ステージ"],["forum"," フォーラム"]].map(([v,l])=>
    `<option value="${v}" ${c&&c.type===v?"selected":""}>${l}</option>`).join("")}</select></div>
  <div class="field"><label>トピック</label><input type="text" id="ch-topic" value="${esc(c?c.topic:"")}" placeholder="このチャンネルについて"></div>
+ <div class="field"><label>低速モード（秒）</label>
+  <input type="range" id="ch-slow" min="0" max="120" step="5" value="${c?.slowmode||0}">
+  <div class="hint"><span id="ch-slow-val">${c?.slowmode||0}</span>秒に1回まで送信可能（0で無効）</div></div>
+ <div class="switch-row"><div class="sl">年齢制限チャンネル<small>NSFWコンテンツを含む</small></div>
+  <button class="switch ${c?.nsfw?"on":""}" id="ch-nsfw" data-action="toggle-nsfw"></button></div>
+ ${c?`<div class="field"><label>チャンネル権限（ロール別）</label>
+  ${(s.roles||[]).map(r=>`<div class="quest-row" style="padding:10px 12px">
+    <span style="flex:1"><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${r.color}"></i> ${esc(r.name)}</span>
+    ${[["view","閲覧"],["send","送信"],["react","リアクション"]].map(([k,l])=>
+      `<button class="tag" data-action="chan-perm" data-id="${c.id}" data-role="${r.id}" data-perm="${k}"
+        style="cursor:pointer;${(c.perms?.[r.id]?.[k]!==false)?"background:var(--accent);color:#fff":""}">${l}</button>`).join("")}
+   </div>`).join("")}</div>`:""}
  <input type="hidden" id="ch-cat" value="${catId||""}"><input type="hidden" id="ch-edit" value="${editId||""}">`,
  `${c?`<button class="btn red" data-action="delete-channel" data-id="${c.id}" style="margin-right:auto">削除</button>`:""}
   <button class="btn ghost" data-action="close-modal">キャンセル</button>
@@ -1196,6 +1228,13 @@ function settingsModal(tab){
   <button class="switch ${st.noiseSuppression?"on":""}" data-action="toggle-setting" data-id="noiseSuppression"></button></div>
  <div class="field"><label>入力音量</label><input type="range" min="0" max="100" value="80"></div>
  <div class="field"><label>出力音量</label><input type="range" min="0" max="100" value="90"></div>
+ <div class="field"><label>画面共有の画質（Premium・無料）</label>
+  <select id="voice-quality">${["720p 30fps","1080p 60fps","1440p 60fps","4K 60fps"]
+    .map(q=>`<option ${st.voiceQuality===q?"selected":""}>${q}</option>`).join("")}</select></div>
+ <div class="switch-row"><div class="sl">プッシュトゥトーク<small>キーを押している間だけ送信</small></div>
+  <button class="switch ${st.pushToTalk?"on":""}" data-action="toggle-setting" data-id="pushToTalk"></button></div>
+ <div class="switch-row"><div class="sl">エコーキャンセル<small>スピーカーの回り込みを除去</small></div>
+  <button class="switch ${st.echoCancel!==false?"on":""}" data-action="toggle-setting" data-id="echoCancel"></button></div>
  <button class="btn gray" data-action="mic-test"> マイクテスト（ポップ音）</button>`;
  }else if(t==="accessibility"){
  body=`<h3>アクセシビリティ</h3>
@@ -1288,6 +1327,10 @@ function sendCurrent(){
  const ta=$("#composer"); if(!ta)return;
  const text=ta.value.trim(); if(!text)return;
  const sv=server();
+ {const ch=channel();if(ch?.slowmode&&state.view==="server"){
+   const last=ui.lastSend?.[ch.id]||0,wait=ch.slowmode*1000-(Date.now()-last);
+   if(wait>0){toast(`低速モード中です。あと${Math.ceil(wait/1000)}秒待ってください`);return}
+   ui.lastSend=ui.lastSend||{};ui.lastSend[ch.id]=Date.now()}}
  if(state.view==="server"&&sv&&(sv.automod||[]).some(w=>w&&text.includes(w))){
   audit(sv,"のメッセージをAutoModがブロックしました");save();
   toast(" AutoMod：禁止ワードを含むため送信できません");return}
@@ -1369,16 +1412,16 @@ document.addEventListener("click",e=>{
  case "channel-settings":e.stopPropagation();channelModal(null,id);break;
  case "save-channel":{const name=$("#ch-name").value.trim().replace(/\s+/g,"-");if(!name){toast("名前を入力してください");break}
   if(isOnline()){const editId=$("#ch-edit").value;
-   const payload={serverId:s.id,name,type:$("#ch-type").value,topic:$("#ch-topic").value,
+   const payload={serverId:s.id,name,type:$("#ch-type").value,topic:$("#ch-topic").value,slowmode:+$("#ch-slow").value,nsfw:$("#ch-nsfw").classList.contains("on"),
      category:(s.categories.find(x=>x.id===$("#ch-cat").value)||{}).name};
    closeModal();
    (editId?api("/api/channels/"+editId,"PATCH",payload):api("/api/channels","POST",payload))
     .then(r=>{if(r.id)state.activeChannel=r.id;return bootstrapOnline()})
     .then(()=>toast("チャンネルを保存しました")).catch(e=>toast(e.message));break}
   const edit=$("#ch-edit").value;
-  if(edit){const ch=allChannels(s).find(x=>x.id===edit);Object.assign(ch,{name,type:$("#ch-type").value,topic:$("#ch-topic").value})}
+  if(edit){const ch=allChannels(s).find(x=>x.id===edit);Object.assign(ch,{name,type:$("#ch-type").value,topic:$("#ch-topic").value,slowmode:+$("#ch-slow").value,nsfw:$("#ch-nsfw").classList.contains("on")})}
   else{const cat=s.categories.find(x=>x.id===$("#ch-cat").value)||s.categories[0];
-   const ch={id:uid(),name,type:$("#ch-type").value,topic:$("#ch-topic").value,unread:0};
+   const ch={id:uid(),name,type:$("#ch-type").value,topic:$("#ch-topic").value,slowmode:+$("#ch-slow").value,nsfw:$("#ch-nsfw").classList.contains("on"),unread:0};
    cat.channels.push(ch);state.activeChannel=ch.id;state.messages[ch.id]=[];audit(s,`が #${ch.name} を作成しました`)}
   closeModal();save();render();break}
  case "delete-channel":{if(!confirm("このチャンネルを削除しますか？"))break;
@@ -1452,7 +1495,7 @@ document.addEventListener("click",e=>{
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
    ${(()=>{const all=state.servers.flatMap(sv=>(sv.emojis||[]).map(e=>({...e,server:sv.name})));
      return all.length?`<div class="pop-head">カスタム絵文字（全サーバー）</div><div class="emoji-grid">
-      ${all.map(e=>`<button data-action="insert-emoji" data-id=":${e.name}: " title=":${e.name}:（${esc(e.server)}）">${esc(e.emoji)}</button>`).join("")}</div>`:""})()}`,"emoji-pop");break}
+      ${all.map(e=>`<button data-action="insert-emoji" data-id=":${e.name}: " title=":${e.name}:（${esc(e.server)}）">${e.img?`<img src="${e.img}" style="width:28px;height:28px;object-fit:contain">`:esc(e.emoji)}</button>`).join("")}</div>`:""})()}`,"emoji-pop");break}
  case "insert-emoji":{const ta=$("#composer");if(ta){ta.value+=id;ta.focus()}break}
  case "react-picker":{const r=t.getBoundingClientRect();
   popoverAt(r.right-424,r.bottom+4,`<div class="pop-head">リアクション</div><div class="emoji-grid">
@@ -1775,6 +1818,23 @@ document.addEventListener("click",e=>{
  case "go-premium":closeModal();state.view="premium";save();render();break;
  case "save-server-tag":s.tag=$("#ss-tag").value.trim();save();render();syncServerExtras();toast("サーバータグを保存しました");break;
  case "enable-community":s.community=true;save();syncServerExtras();serverSettingsModal("community");toast("コミュニティを有効にしました");break;
+ case "toggle-nsfw":t.classList.toggle("on");break;
+ case "chan-perm":{const ch=allChannels(s).find(x=>x.id===id);if(!ch)break;
+   ch.perms=ch.perms||{};ch.perms[t.dataset.role]=ch.perms[t.dataset.role]||{};
+   const k=t.dataset.perm;ch.perms[t.dataset.role][k]=ch.perms[t.dataset.role][k]===false?true:false;
+   save();channelModal(null,id);toast("チャンネル権限を更新しました");break}
+ case "role-perm":{const r=(s.roles||[]).find(x=>x.id===id);if(!r)break;
+   r.perms=r.perms||{};r.perms[t.dataset.perm]=!r.perms[t.dataset.perm];
+   save();syncServerExtras();serverSettingsModal("roles");break}
+ case "thread-rename":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
+   const name=prompt("スレッド名",m.title||"");if(name){m.title=name;save();render()}break}
+ case "thread-archive":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
+   m.archived=true;ui.thread=null;save();render();toast("スレッドをアーカイブしました");break}
+ case "group-dm":{const names=Object.values(state.users).filter(u=>u.id!==myId()&&!u.bot).slice(0,3);
+   const gid="group:"+uid();state.users[gid]={id:gid,name:names.map(u=>u.name).join(", "),
+     username:"group",color:"#5865f2",status:"online",statusText:"グループDM",bio:"",badges:[],frame:"none"};
+   state.dms[gid]=[{id:uid(),author:"hibiki_bot",text:"グループDMを作成しました。",time:Date.now(),reactions:{}}];
+   state.view="dm";state.activeDM=gid;save();render();toast("グループDMを作成しました");break}
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1818,7 +1878,12 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
  const id=e.target.id,u=me(),s=server();
+ if(id==="emoji-img"&&e.target.files[0]){const name=($("#emoji-name")?.value.trim()||"emoji").replace(/[^a-zA-Z0-9_]/g,"");
+   readImage(e.target.files[0],128,d=>{const sv=server();sv.emojis=sv.emojis||[];
+     sv.emojis.push({name,emoji:name.slice(0,1).toUpperCase(),img:d});
+     save();syncServerExtras();serverSettingsModal("emoji");toast("絵文字 :"+name+": を追加しました")});return}
  if(id==="attach-file"&&e.target.files[0])readImage(e.target.files[0],1200,d=>{pushMessage("",myId(),{image:d});maybeReply()});
+ if(id==="voice-quality"){state.settings.voiceQuality=e.target.value;save();toast("画質を設定しました")}
  if(id==="forum-sort"){ui.forumSort=e.target.value;renderMain()}
  if(id==="pf-status"){u.status=e.target.value;save();render()}
  if(id==="pf-g1"||id==="pf-g2"){settingsModal("profile")}

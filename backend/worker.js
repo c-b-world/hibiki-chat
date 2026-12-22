@@ -512,11 +512,11 @@ export default {
       if (!(await canAccess(env, body.serverId, me))) return err("権限がありません", 403);
       const cid = uid();
       const pos = await env.DB.prepare("SELECT COUNT(*) AS n FROM channels WHERE server_id=?").bind(body.serverId).first();
-      await env.DB.prepare("INSERT INTO channels(id,server_id,name,type,topic,category,position) VALUES(?,?,?,?,?,?,?)")
+      await env.DB.prepare("INSERT INTO channels(id,server_id,name,type,topic,category,position,slowmode,nsfw) VALUES(?,?,?,?,?,?,?,?,?)")
         .bind(cid, body.serverId, String(body.name || "channel").slice(0, 40),
-          ["text", "announce", "voice", "forum"].includes(body.type) ? body.type : "text",
+          ["text", "announce", "voice", "forum", "stage"].includes(body.type) ? body.type : "text",
           String(body.topic || "").slice(0, 200), String(body.category || "テキストチャンネル").slice(0, 40),
-          pos.n).run();
+          pos.n, Math.min(21600, Math.max(0, +body.slowmode || 0)), body.nsfw ? 1 : 0).run();
       await broadcast(env, { type: "channel-create", serverId: body.serverId });
       return json({ id: cid });
     }
@@ -528,9 +528,11 @@ export default {
         await env.DB.prepare("DELETE FROM messages WHERE channel_id=?").bind(c.id).run();
         await env.DB.prepare("DELETE FROM channels WHERE id=?").bind(c.id).run();
       } else {
-        await env.DB.prepare("UPDATE channels SET name=?, type=?, topic=? WHERE id=?")
+        await env.DB.prepare("UPDATE channels SET name=?, type=?, topic=?, slowmode=?, nsfw=? WHERE id=?")
           .bind(String(body.name || c.name).slice(0, 40), body.type || c.type,
-            String(body.topic ?? c.topic).slice(0, 200), c.id).run();
+            String(body.topic ?? c.topic).slice(0, 200),
+            Math.min(21600, Math.max(0, +(body.slowmode ?? c.slowmode) || 0)),
+            (body.nsfw ?? c.nsfw) ? 1 : 0, c.id).run();
       }
       await broadcast(env, { type: "channel-update", serverId: c.server_id });
       return json({ ok: true });
