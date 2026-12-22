@@ -28,16 +28,29 @@ async function hashPass(password, salt) {
     { name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return b64u(bits);
 }
+let cachedSecret = null;
+async function getSecret(env) {
+  if (cachedSecret) return cachedSecret;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)").run();
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key='token_secret'").first();
+  if (row) { cachedSecret = row.value; return cachedSecret; }
+  cachedSecret = env.SECRET || uid() + uid();
+  await env.DB.prepare("INSERT OR IGNORE INTO settings(key,value) VALUES('token_secret',?)")
+    .bind(cachedSecret).run();
+  const stored = await env.DB.prepare("SELECT value FROM settings WHERE key='token_secret'").first();
+  cachedSecret = stored.value;
+  return cachedSecret;
+}
 async function sign(env, payload) {
   const body = b64u(enc.encode(JSON.stringify(payload)));
-  const key = await crypto.subtle.importKey("raw", enc.encode(env.SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", enc.encode(await getSecret(env)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(body));
   return body + "." + b64u(sig);
 }
 async function verify(env, token) {
   if (!token || !token.includes(".")) return null;
   const [body, sig] = token.split(".");
-  const key = await crypto.subtle.importKey("raw", enc.encode(env.SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const key = await crypto.subtle.importKey("raw", enc.encode(await getSecret(env)), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("HMAC", key, b64uDec(sig), enc.encode(body)).catch(() => false);
   if (!ok) return null;
   const payload = JSON.parse(new TextDecoder().decode(b64uDec(body)));
@@ -386,6 +399,13 @@ export default {
     if (serverMatch && req.method === "PATCH") {
       const s = await env.DB.prepare("SELECT * FROM servers WHERE id=?").bind(serverMatch[1]).first();
       if (!s || !(await isMember(env, s.id, me.id))) return err("権限がありません", 403);
+      if (body.invite && body.invite !== s.invite) {
+        const invite = String(body.invite).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32);
+        if (invite.length < 2) return err("招待コードは2文字以上にしてください");
+        const taken = await env.DB.prepare("SELECT id FROM servers WHERE invite=? AND id<>?").bind(invite, s.id).first();
+        if (taken) return err("その招待コードは使われています", 409);
+        await env.DB.prepare("UPDATE servers SET invite=? WHERE id=?").bind(invite, s.id).run();
+      }
       await env.DB.prepare("UPDATE servers SET name=?, icon=?, banner=?, banner_img=?, icon_img=?, automod=?, emojis=?, boost=? WHERE id=?")
         .bind(String(body.name || s.name).slice(0, 40), String(body.icon || s.icon).slice(0, 4),
           body.banner ?? s.banner, body.bannerImg ?? s.banner_img, body.iconImg ?? s.icon_img,

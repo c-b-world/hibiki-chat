@@ -69,6 +69,7 @@ const ICONS={
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
  wand:'<path d="m5 19 10-10"/><path d="M16 3l.9 2.6L19.5 6.5l-2.6.9L16 10l-.9-2.6L12.5 6.5l2.6-.9zM20 12l.6 1.9 1.9.6-1.9.6L20 17l-.6-1.9-1.9-.6 1.9-.6z"/>',
  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ gem:'<path d="M7 3h10l4 6-9 12L3 9z"/><path d="M3 9h18M12 21 8.5 9 12 3l3.5 6z"/>',
  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
  logout:'<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3M16 17l5-5-5-5M21 12H9"/>',
 };
@@ -202,11 +203,12 @@ function toast(msg){const d=document.createElement("div");d.className="toast";d.
 /* ---------- 部品 ---------- */
 function gradStyle(u){if(!u.grad)return"";return `background-image:linear-gradient(90deg,${u.grad[0]},${u.grad[1]},${u.grad[0]})`}
 function nameHTML(u,cls=""){const g=u.grad&&u.grad[0]!==u.grad[1];
- return `<span class="${cls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""} ${u.glow?"name-glow":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(u.name)}</span>${(u.badges||[]).map(b=>`<span class="badge" title="バッジ">${icon(ICONS[b]?b:"star",13)}</span>`).join("")}`}
+ return `<span class="${cls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""} ${u.glow?"name-glow":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(u.name)}</span>${(u.badges||[]).map(b=>`<span class="badge" title="バッジ">${icon(ICONS[b]?b:"star",13)}</span>`).join("")}
+   ${u.id===myId()&&state.premium?`<span class="premium-badge">${icon("gem",11)} Premium</span>`:""}`}
 function avatarHTML(u,size=40,presence=true){
  const decoIcon={sakura:"flower",galaxy:"sparkles",fire:"flame",ice:"snow",cat:"cat",crown:"crown",star:"star",heart:"heart"}[u.frame];
  return `<span class="avatar-wrap" style="width:${size}px;height:${size}px">
- <span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.44)}px;background:${u.avatar?"transparent":`linear-gradient(135deg,${u.color},${u.grad?u.grad[1]:u.color})`}">
+ <span class="avatar ${u.animatedAvatar?"animated":""}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.44)}px;background:${u.avatar?"transparent":`linear-gradient(135deg,${u.color},${u.grad?u.grad[1]:u.color})`}">
  ${u.avatar?`<img src="${u.avatar}" alt="">`:patternSVG(u.username||u.name)+`<span class="initial">${esc((u.name||"?").slice(0,1))}</span>`}</span>
  ${u.frame&&u.frame!=="none"?`<span class="frame frame-${u.frame}"></span>`:""}
  ${decoIcon?`<span class="frame-deco" style="top:-22%;right:-22%;color:#fff">${icon(decoIcon,Math.max(13,Math.round(size*.42)))}</span>`:""}
@@ -264,7 +266,8 @@ function renderSidebar(){
   <button class="chan" data-action="discover"><span class="hash">${icon("compass")}</span><span class="cname">サーバーを探す</span></button>
   <button class="chan ${state.view==="shop"?"active":""}" data-action="go-view" data-id="shop"><span class="hash">${icon("bag")}</span><span class="cname">ショップ</span><span class="coin">${icon("coin",15)} ${state.coins}</span></button>
   <button class="chan ${state.view==="quests"?"active":""}" data-action="go-view" data-id="quests"><span class="hash">${icon("trophy")}</span><span class="cname">クエスト</span></button>
-  <button class="chan ${state.view==="apps"?"active":""}" data-action="go-view" data-id="apps"><span class="hash">${icon("bot")}</span><span class="cname">アプリ / Bot</span></button>
+  <button class="chan ${state.view==="premium"?"active":""}" data-action="go-view" data-id="premium"><span class="hash">${icon("gem")}</span><span class="cname">Hibiki Premium</span><span class="free-tag">全無料</span></button>
+    <button class="chan ${state.view==="apps"?"active":""}" data-action="go-view" data-id="apps"><span class="hash">${icon("bot")}</span><span class="cname">アプリ / Bot</span></button>
   </div>
   <div class="dm-label">ダイレクトメッセージ <button data-action="new-dm" title="新しいDM">＋</button></div>
   ${dms.filter(id=>!ui.dmSearch||state.users[id].name.includes(ui.dmSearch)).map(id=>{const u=state.users[id];
@@ -323,7 +326,7 @@ function msgHTML(m,prev,list){
     ${m.poll?pollHTML(m):""}`}
   ${(m.thread&&m.thread.length)?`<button class="tag" data-action="open-thread" data-id="${m.id}" style="margin-top:6px;cursor:pointer"> ${m.thread.length}件の返信</button>`:""}
   ${reactions.length?`<div class="reactions">${reactions.map(([e,who])=>
-   `<button class="reaction ${who.includes(myId())?"mine":""}" data-action="react" data-id="${m.id}" data-emoji="${e}" title="${who.map(id=>state.users[id]?.name).join(", ")}">${icon(ICONS[e]?e:"star",17)}<span class="cnt">${who.length}</span></button>`).join("")}</div>`:""}
+   `<button class="reaction ${e.endsWith("-super")?"super":""} ${who.includes(myId())?"mine":""}" data-action="react" data-id="${m.id}" data-emoji="${e}" title="${who.map(id=>state.users[id]?.name).join(", ")}">${icon(ICONS[e.replace("-super","")]?e.replace("-super",""):"star",17)}<span class="cnt">${who.length}</span></button>`).join("")}</div>`:""}
  </div>
  <div class="msg-actions">
   <button data-action="react-picker" data-id="${m.id}" title="リアクション">${icon("smile",18)}</button>
@@ -361,7 +364,7 @@ function renderMain(){
  const bg=state.settings.bgImage?`background-image:url(${state.settings.bgImage})`
     :state.settings.bg?`background:${state.settings.bg}`:"";
  const bgDiv=bg?`<div class="main-bg" style="${bg};--bg-dim:${state.settings.bgDim}"></div>`:"";
- if(["shop","quests","apps"].includes(state.view)){renderSpecial(el,bgDiv);return}
+ if(["shop","quests","apps","premium"].includes(state.view)){renderSpecial(el,bgDiv);return}
  if(state.view==="friends"){
  el.innerHTML=bgDiv+`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
   <span class="hash">${icon("users")}</span><h1>フレンド</h1></div>
@@ -406,7 +409,7 @@ function renderMain(){
    <div class="voice-tile" data-voice-tile="${id}">
     <video data-voice-video="${id}" autoplay playsinline ${id===myId()?"muted":""}></video>
     ${avatarHTML(u,84,false)}
-    <span class="vname">${esc(u.name)} ${id===myId()&&state.muted?icon("micOff",14):""}</span></div>`}).join("")})()}
+    <span class="vname">${esc(u.name)} <span class="hd-tag">HD</span> ${id===myId()&&state.muted?icon("micOff",14):""}</span></div>`}).join("")})()}
   </div>
   <div class="soundboard">${[["ファンファーレ",660],["ドラム",180],["笑い声",440],["拍手",520],["チャイム",880],["ドーン",90]]
    .map(([l,f])=>`<button data-action="soundboard" data-id="${f}">${l}</button>`).join("")}</div>
@@ -496,13 +499,40 @@ function renderSpecial(el,bgDiv){
  const head=(icon,title)=>`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
  <span class="hash">${icon}</span><h1>${title}</h1>
  <div class="head-actions"><span class="coin">${icon("coin",15)} ${state.coins}</span></div></div>`;
+ if(state.view==="premium"){
+  const rows=[
+   ["Nitro（月額）","カスタム絵文字・スタンプ・プロフィール装飾が全部使える"],
+   ["サーバーブースト","ブースト無制限。レベルもバナーも即解放"],
+   ["アバターフレーム / 装飾","全フレーム・ネームプレート・エフェクトが無料"],
+   ["プロフィールテーマ","プロフィールカードの色を自由に設定"],
+   ["アニメーションアバター / バナー","動くアイコンとバナー画像"],
+   ["スーパーリアクション","光る特別リアクション"],
+   ["HD画面共有","高画質ストリーミング表示"],
+   ["大容量アップロード","画像添付の上限を大幅緩和"],
+   ["長いメッセージ","最大4000文字まで送信可能"],
+   ["カスタム招待URL","サーバーの招待コードを自由に設定"],
+   ["クライアントテーマ","アプリ全体のテーマカラー変更"],
+   ["DMチャットテーマ","相手ごとに会話の背景テーマ"],
+  ];
+  el.innerHTML=bgDiv+head("gem","Hibiki Premium")+`<div class="friends">
+   <div class="premium-hero"><div style="display:flex;justify-content:center">${icon("gem",54)}</div>
+    <h2>課金要素、全部無料。</h2>
+    <p>本家では有料のNitro・ブースト・装飾・テーマを、Hibikiでは最初から全開放。<br>
+    ボタン1つで全アイテムを受け取れます。</p>
+    <button class="btn" data-action="claim-premium" style="background:#fff;color:#5865f2;font-size:16px;padding:13px 34px;margin-top:16px">
+     全特典を無料で受け取る</button></div>
+   ${rows.map(([name,desc])=>`<div class="compare-row">
+     <span style="color:var(--accent)">${icon("gem",26)}</span>
+     <div style="flex:1"><b>${name}</b><div style="color:var(--muted);font-size:13px">${desc}</div></div>
+     <span class="paid">本家: 有料</span><span class="free-tag">Hibiki: 無料</span></div>`).join("")}
+  </div>`;return}
  if(state.view==="shop"){
  el.innerHTML=bgDiv+head("","ショップ")+`<div class="shop-grid">
   ${SHOP.map(item=>{const owned=state.inventory.includes(item.id);return `
   <div class="shop-card"><div class="shop-preview" style="background:${item.bg};color:#fff">${icon(item.icon,56)}</div>
    <div class="shop-body"><h3>${item.name}</h3><p>${item.desc}</p>
    <button class="btn ${owned?"gray":""}" data-action="shop-buy" data-id="${item.id}" style="width:100%">
-    ${owned?"装備する":" "+item.price+" で購入"}</button></div></div>`}).join("")}
+    ${owned?"装備する":"無料で受け取る"}</button></div></div>`}).join("")}
  </div>`;return}
  if(state.view==="quests"){
  el.innerHTML=bgDiv+head("","クエスト")+`<div class="friends">
@@ -578,7 +608,7 @@ function popoverAt(x,y,html,cls=""){
 function profileCard(u){
  const s=server();
  const roles=s?(s.roles||[]).filter(r=>(s.memberRoles[u.id]||[]).includes(r.id)):[];
- return `<div class="profile-preview" style="margin:0;box-shadow:none;border-radius:0">
+ return `<div class="profile-preview" style="margin:0;box-shadow:none;border-radius:0;${u.theme1?`background:linear-gradient(160deg,${u.theme1}33,${u.theme2||u.theme1}33),var(--side)`:""}">
  <div class="pp-banner" style="background:${u.bannerImg?`url(${u.bannerImg}) center/cover`:u.banner}">
   ${u.effect?`<span class="profile-effect">${["","","","",""].map((e,i)=>`<i style="left:${8+i*18}%;top:${18+(i%3)*24}%;animation-delay:${i*.35}s">${e}</i>`).join("")}</span>`:""}</div>
  <div class="pp-body"><div class="pp-avatar">${avatarHTML(u,80)}</div>
@@ -638,6 +668,7 @@ function serverSettingsModalOld(){
  const s=server(); if(!s)return;
  openModal(modalShell("サーバー設定",`
  <div class="field"><label>サーバー名</label><input type="text" id="ss-name" value="${esc(s.name)}" maxlength="40"></div>
+  <div class="field"><label>カスタム招待URL（Premium・無料）</label><input type="text" id="ss-invite" value="${esc(s.invite)}" maxlength="32"><div class="hint">hibiki.gg/コード で参加できます</div></div>
  <div class="row2"><div class="field"><label>アイコン文字（1〜2文字）</label><input type="text" id="ss-icon" value="${esc(s.icon)}" maxlength="4"></div>
  <div class="field"><label>アイコン画像</label><input type="file" id="ss-icon-img" accept="image/*"></div></div>
  <div class="field"><label>バナー背景（グラデーション）</label><div class="preset-grid">
@@ -845,7 +876,13 @@ function settingsModal(tab){
  <div class="field"><label>プロフィールバナー</label><div class="preset-grid">
   ${BG_PRESETS.slice(1).map(([n,v])=>`<button class="preset" data-action="set-banner" data-id="${esc(v)}" style="background:${v}">${n}</button>`).join("")}
  </div><div class="hint" style="margin-top:8px">画像：<input type="file" id="pf-banner-img" accept="image/*"></div></div>
- <div class="field"><label>プロフィールバッジ（最大4つ）</label><div class="preset-grid">
+ <div class="switch-row"><div class="sl">アニメーションアバター<small>Premium特典（無料）</small></div>
+   <button class="switch ${u.animatedAvatar?"on":""}" data-action="toggle-animated-avatar"></button></div>
+  <div class="row2"><div class="field"><label>プロフィールテーマ色1</label>
+   <input type="color" id="pf-theme1" value="${u.theme1||"#5865f2"}"></div>
+  <div class="field"><label>プロフィールテーマ色2</label>
+   <input type="color" id="pf-theme2" value="${u.theme2||"#eb459e"}"></div></div>
+  <div class="field"><label>プロフィールバッジ（最大4つ）</label><div class="preset-grid">
   ${"      ".split(" ").map(b=>
    `<button class="preset ${(u.badges||[]).includes(b)?"sel":""}" data-action="toggle-badge" data-id="${b}" style="background:#4e5058;min-width:46px;font-size:18px">${b}</button>`).join("")}
  </div></div>
@@ -869,7 +906,13 @@ function settingsModal(tab){
  <div class="field"><label>背景の暗さ（読みやすさ） ${Math.round(st.bgDim*100)}%</label>
   <input type="range" id="bg-dim" min="30" max="97" value="${Math.round(st.bgDim*100)}">
   <div class="hint">下げるほど背景が濃く見えます</div></div>
- <div class="field"><label>アクセントカラー</label><div style="display:flex;gap:8px;align-items:center">
+ <div class="field"><label>クライアントテーマ（Premium・無料）</label><div class="preset-grid">
+   ${[["クリムゾン","#f23f43","linear-gradient(160deg,#1a0505,#3a0a12)"],["フォレスト","#23a55a","linear-gradient(160deg,#04150c,#0d2b1a)"],
+      ["オーシャン","#00a8fc","linear-gradient(160deg,#02121f,#07304d)"],["サンセット","#ff7a18","linear-gradient(160deg,#1f0d02,#4d2407)"],
+      ["ラベンダー","#a855f7","linear-gradient(160deg,#150826,#2e1065)"],["ミッドナイト","#5865f2",""]]
+     .map(([n,c,bg])=>`<button class="preset" data-action="client-theme" data-id="${c}" data-bg="${esc(bg)}" style="background:linear-gradient(135deg,${c},#111)">${n}</button>`).join("")}
+  </div></div>
+  <div class="field"><label>アクセントカラー</label><div style="display:flex;gap:8px;align-items:center">
   <input type="color" id="accent" value="${st.accent}">
   ${["#5865f2","#ec4899","#23a55a","#f0b232","#00a8fc","#f23f43"].map(c=>
    `<button class="preset" data-action="set-accent" data-id="${c}" style="background:${c};min-width:38px"></button>`).join("")}
@@ -1106,7 +1149,7 @@ document.addEventListener("click",e=>{
   m.poll.options[+t.dataset.idx].votes.push(myId());save();renderMain();popSound();
   if(isOnline())api("/api/messages/"+id+"/vote","POST",{idx:+t.dataset.idx}).catch(()=>{});break}
  case "boost":s.boost=(s.boost||0)+1;save();renderSidebar();confetti();popSound(880);
-  toast(` ブーストしました！現在 ${s.boost} ブースト`);break;
+  toast(`無料ブーストしました！現在 ${s.boost} ブースト（無制限）`);break;
  case "welcome-close":localStorage.setItem("hibiki-welcomed-v2","1");closeModal();confetti();break;
  case "toggle-sound":state.settings.sound=state.settings.sound===false?true:false;save();settingsModal(ui.settingsTab);break;
  case "toggle-compact":state.settings.compact=!state.settings.compact;save();render();settingsModal("appearance");break;
@@ -1122,8 +1165,10 @@ document.addEventListener("click",e=>{
     ${server().emojis.map(e=>`<button data-action="insert-emoji" data-id=":${e.name}: " title=":${e.name}:">${esc(e.emoji)}</button>`).join("")}</div>`:""}`,"emoji-pop");break}
  case "insert-emoji":{const ta=$("#composer");if(ta){ta.value+=id;ta.focus()}break}
  case "react-picker":{const r=t.getBoundingClientRect();
-  popoverAt(r.left-280,r.bottom+4,`<div class="emoji-grid">
-   ${REACTION_ICONS.map(([em,label])=>`<button data-action="react" data-id="${id}" data-emoji="${em}" title="${label}">${icon(em,26)}</button>`).join("")}</div>`,"emoji-pop");break}
+  popoverAt(r.left-280,r.bottom+4,`<div class="pop-head">リアクション</div><div class="emoji-grid">
+   ${REACTION_ICONS.map(([em,label])=>`<button data-action="react" data-id="${id}" data-emoji="${em}" title="${label}">${icon(em,26)}</button>`).join("")}</div>
+   <div class="pop-head">スーパーリアクション（無料）</div><div class="emoji-grid">
+   ${REACTION_ICONS.map(([em,label])=>`<button data-action="react" data-id="${id}" data-emoji="${em}-super" title="スーパー${label}" style="color:#f0b232">${icon(em,26)}</button>`).join("")}</div>`,"emoji-pop");break}
  case "react":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
   m.reactions=m.reactions||{};const em=t.dataset.emoji;
   m.reactions[em]=m.reactions[em]||[];
@@ -1175,11 +1220,12 @@ document.addEventListener("click",e=>{
   save();serverSettingsModal("roles");renderMembers();toast("ロールを追加しました");break}
  case "delete-role":s.roles=s.roles.filter(r=>r.id!==id);save();serverSettingsModal("roles");renderMembers();break;
  case "save-server-settings":s.name=$("#ss-name").value.trim()||s.name;s.icon=$("#ss-icon").value.trim()||s.icon;
+  if($("#ss-invite"))s.invite=$("#ss-invite").value.trim().toLowerCase().replace(/[^a-z0-9-]/g,"")||s.invite;
   closeModal();save();render();toast("サーバー設定を保存しました");
   if(isOnline())api("/api/servers/"+s.id,"PATCH",{name:s.name,icon:s.icon,banner:s.banner,
    bannerImg:s.bannerImg&&s.bannerImg.length<400000?s.bannerImg:"",
    iconImg:s.iconImg&&s.iconImg.length<400000?s.iconImg:"",
-   automod:s.automod,emojis:s.emojis,boost:s.boost}).catch(()=>{});
+   automod:s.automod,emojis:s.emojis,boost:s.boost,invite:s.invite}).catch(e=>toast(e.message));
   break;
  case "delete-server":{if(!confirm(`「${s.name}」を削除しますか？この操作は戻せません。`))break;
   const deletedId=s.id;
@@ -1194,8 +1240,7 @@ document.addEventListener("click",e=>{
  case "go-view":state.view=id;ui.sidebarOpen=false;save();render();break;
  case "shop-buy":{const item=SHOP.find(x=>x.id===id);if(!item)break;
   if(!state.inventory.includes(id)){
-   if(state.coins<item.price){toast("コインが足りません。クエストで集めよう");break}
-   state.coins-=item.price;state.inventory.push(id);confetti();toast(`「${item.name}」を購入しました`)}
+   state.inventory.push(id);confetti();toast(`「${item.name}」を無料で受け取りました`)}
   if(item.kind==="frame")me().frame=item.value;
   if(item.kind==="effect")me().effect=item.value;
   if(item.kind==="nameplate")me().nameplate=item.value;
@@ -1355,6 +1400,17 @@ document.addEventListener("click",e=>{
       ["Enter","メッセージ送信"],["Shift + Enter","改行"],["Esc","モーダルを閉じる"]]
      .map(([k,v])=>`<div class="quest-row" style="padding:10px 14px"><code>${k}</code>
       <span style="color:var(--muted)">${v}</span></div>`).join("")}`));break;
+ case "claim-premium":
+   state.inventory=[...new Set([...state.inventory,...SHOP.map(x=>x.id)])];
+   me().badges=[...new Set([...(me().badges||[]),"gem","crown","star"])].slice(0,4);
+   me().frame="rainbow";me().effect="sparkle";state.premium=true;
+   save();render();syncProfile();confetti();setTimeout(confetti,350);
+   toast("Premium全特典を無料で受け取りました");break;
+ case "toggle-animated-avatar":me().animatedAvatar=!me().animatedAvatar;
+   save();render();syncProfile();settingsModal("profile");break;
+ case "client-theme":state.settings.accent=id;state.settings.bg=t.dataset.bg||"";
+   state.settings.bgImage="";save();render();settingsModal("appearance");
+   toast("クライアントテーマを変更しました（無料）");break;
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1380,7 +1436,7 @@ document.addEventListener("input",e=>{
    e.target.style.height="auto";e.target.style.height=Math.min(180,e.target.scrollHeight)+"px";return}
  const u=me();
  const map={"pf-name":v=>u.name=v||u.name,"pf-username":v=>u.username=v,"pf-status-text":v=>u.statusText=v,
-  "pf-bio":v=>u.bio=v,"pf-activity":v=>u.activity=v,"pf-emoji":v=>u.emoji=v,"pf-g1":v=>u.grad[0]=v,"pf-g2":v=>u.grad[1]=v};
+  "pf-bio":v=>u.bio=v,"pf-activity":v=>u.activity=v,"pf-theme1":v=>u.theme1=v,"pf-theme2":v=>u.theme2=v,"pf-emoji":v=>u.emoji=v,"pf-g1":v=>u.grad[0]=v,"pf-g2":v=>u.grad[1]=v};
  if(map[id]){map[id](e.target.value);save();syncProfile();renderRail();renderSidebar();renderMain();renderMembers();
   if(id.startsWith("pf-g")){/* プレビューは次回開いた時に反映 */}}
  if(id==="switcher-q"){switcherModal(e.target.value);return}

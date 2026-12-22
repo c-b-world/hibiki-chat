@@ -495,3 +495,22 @@ body{font-family:"gg sans","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;f
 .reply-ref::before{content:"";display:inline-block;width:24px;height:10px;border-left:2px solid #4e5058;border-top:2px solid #4e5058;border-radius:6px 0 0 0;margin-right:6px;vertical-align:2px}
 .bot-tag{background:var(--accent);color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:1px 4px;vertical-align:2px}
 .typing{height:24px;padding:0 16px;font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px}
+
+/* ---------- v5 課金要素全無料 ---------- */
+.premium-hero{background:linear-gradient(135deg,#5865f2,#eb459e 55%,#f0b232);border-radius:16px;
+ padding:34px;color:#fff;text-align:center;margin-bottom:20px;box-shadow:0 16px 40px rgba(88,101,242,.35)}
+.premium-hero h2{font-size:34px;font-weight:800;letter-spacing:.01em}
+.premium-hero p{opacity:.92;margin-top:8px;line-height:1.7}
+.compare-row{display:flex;gap:14px;align-items:center;background:var(--side);border-radius:12px;padding:16px;margin-bottom:10px}
+.compare-row .paid{color:var(--faint);text-decoration:line-through;font-size:13px}
+.free-tag{background:var(--green);color:#fff;font-weight:800;border-radius:6px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.reaction.super{background:linear-gradient(135deg,rgba(240,178,50,.35),rgba(235,69,158,.3));
+ border-color:#f0b232;box-shadow:0 0 12px rgba(240,178,50,.45)}
+@keyframes burstPop{0%{transform:scale(.6)}55%{transform:scale(1.35)}100%{transform:scale(1)}}
+.reaction.super{animation:burstPop .45s}
+.avatar.animated .pat{animation:gifShift 4s linear infinite}
+.profile-themed{border-radius:8px;padding:4px}
+.hd-tag{background:#111214;color:#fff;border:1px solid #4e5058;border-radius:4px;
+ font-size:10px;font-weight:800;padding:1px 5px;vertical-align:2px}
+.premium-badge{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(90deg,#5865f2,#eb459e);
+ color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:800;vertical-align:2px}
