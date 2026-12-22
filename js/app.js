@@ -164,6 +164,21 @@ function seed(){
 let state;
 try{state=JSON.parse(localStorage.getItem("hibiki-v1"))||seed()}catch(e){state=seed()}
 if(!state.users||!state.servers)state=seed();
+/* legacy emoji cleanup (v3: no emoji UI) */
+(function(){
+ const strip=v=>typeof v==="string"?v.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,"").trim():v;
+ const keyMap={"\u{1F389}":"party","\u2764":"heart","\u{1F525}":"flame","\u2B50":"star","\u{1F44D}":"thumb"};
+ Object.values(state.users||{}).forEach(u=>{u.emoji="";u.badges=(u.badges||[]).map(b=>ICONS[b]?b:"star")});
+ (state.servers||[]).forEach(sv=>{if(sv.icon&&strip(sv.icon)==="")sv.icon="";
+   (sv.emojis||[]).forEach(e=>{if(strip(e.emoji)==="")e.emoji=(e.name||"H").slice(0,1).toUpperCase()})});
+ const fixMsgs=list=>(list||[]).forEach(m=>{m.text=strip(m.text);
+   if(m.reactions){const nr={};for(const [k,v] of Object.entries(m.reactions)){
+     const nk=ICONS[k]?k:(keyMap[k.replace("\uFE0F","")]||"star");nr[nk]=[...new Set([...(nr[nk]||[]),...v])]}
+     m.reactions=nr}
+   if(m.sticker&&!STICKERS.some(x=>x[0]===m.sticker))m.sticker="star"});
+ Object.values(state.messages||{}).forEach(fixMsgs);
+ Object.values(state.dms||{}).forEach(fixMsgs);
+})();
 /* v2 migration */
 state.coins=state.coins??1250; state.inventory=state.inventory||[]; state.quests=state.quests||{};
 state.settings={sound:true,compact:false,fontScale:100,reduceMotion:false,notifMentions:true,noiseSuppression:true,...state.settings};
@@ -306,7 +321,7 @@ function msgHTML(m,prev,list){
     ${m.poll?pollHTML(m):""}`}
   ${(m.thread&&m.thread.length)?`<button class="tag" data-action="open-thread" data-id="${m.id}" style="margin-top:6px;cursor:pointer"> ${m.thread.length}件の返信</button>`:""}
   ${reactions.length?`<div class="reactions">${reactions.map(([e,who])=>
-   `<button class="reaction ${who.includes(myId())?"mine":""}" data-action="react" data-id="${m.id}" data-emoji="${e}" title="${who.map(id=>state.users[id]?.name).join(", ")}">${ICONS[e]?icon(e,17):esc(e)}<span class="cnt">${who.length}</span></button>`).join("")}</div>`:""}
+   `<button class="reaction ${who.includes(myId())?"mine":""}" data-action="react" data-id="${m.id}" data-emoji="${e}" title="${who.map(id=>state.users[id]?.name).join(", ")}">${icon(ICONS[e]?e:"star",17)}<span class="cnt">${who.length}</span></button>`).join("")}</div>`:""}
  </div>
  <div class="msg-actions">
   <button data-action="react-picker" data-id="${m.id}" title="リアクション">${icon("smile",18)}</button>
