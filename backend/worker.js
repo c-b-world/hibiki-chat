@@ -364,7 +364,7 @@ export default {
             for (const r of base) { if (!r || seen.has(r.id)) continue; seen.add(r.id); deduped.push(r); }
             const rest = deduped.filter((r) => r.id !== "r-hibikicchi");
             return me.is_admin
-              ? [{ id: "r-hibikicchi", name: "ひびきっち", color: "#f0b232", grad: ["#f6d365", "#eb459e"] }, ...rest]
+              ? [{ id: "r-hibikicchi", name: "ひびきっち", color: "#f0b232", grad: ["#f6d365", "#eb459e"], hoist: true, icon: "👑" }, ...rest]
               : rest;
           })(),
           memberRoles, categories: cats,
