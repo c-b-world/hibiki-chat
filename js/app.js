@@ -300,10 +300,9 @@ function userPanel(){
     <button class="btn gray" data-action="toggle-mute" style="flex:1;padding:6px">${state.muted?"ミュート解除":"ミュート"}</button>
     <button class="btn red" data-action="voice-leave" style="flex:1;padding:6px">退出</button></div></div>`:"";
  return voiceBar+`<div class="user-panel">
- <button data-action="status-picker" title="ステータス">${avatarHTML(u,34)}</button>
+ <button data-action="status-picker" title="ステータス">${avatarHTML(u,32)}</button>
  <button class="who" data-action="my-profile"><div class="uname">${nameHTML(u)}</div>
  <div class="ustatus">${esc(u.statusText||{online:"オンライン",idle:"退席中",dnd:"取り込み中",offline:"オフライン"}[u.status])}</div></button>
- <span class="coin" title="1コメント=1コイン">${icon("coin",14)} ${state.coins||0}</span>
  <button class="icon-btn ${state.muted?"on":""}" data-action="toggle-mute" title="ミュート">${icon(state.muted?"micOff":"mic",19)}</button>
  <button class="icon-btn ${state.deafened?"on":""}" data-action="toggle-deafen" title="スピーカーミュート">${icon("phones",19)}</button>
  <button class="icon-btn" data-action="open-settings" title="ユーザー設定">${icon("gear",19)}</button></div>`}
@@ -329,12 +328,11 @@ function renderSidebar(){
  return;
  }
  const s=server(); if(!s){el.innerHTML=userPanel();return}
- const bannerStyle=s.bannerImg?`background-image:url(${s.bannerImg})`:`background:${s.banner}`;
  el.innerHTML=`
- <div class="server-banner" style="${bannerStyle}">
+ ${s.bannerImg?`<div class="server-banner" style="background-image:url(${s.bannerImg})">
   <button class="server-head" data-action="server-menu"><span>${esc(s.name)}</span><span class="chev">${icon("chevD",16)}</span></button>
- </div>
- <div class="boost-bar" data-action="boost" title="クリックでブースト（10コイン）">${icon("bolt",15)} サーバーブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0} ブースト
+ </div>`:`<button class="server-head plain" data-action="server-menu"><span>${esc(s.name)}</span><span class="chev">${icon("chevD",16)}</span></button>`}
+ <div class="boost-bar" data-action="boost" title="クリックでブースト（10コイン）"><span class="boost-label">${icon("bolt",15)} ブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0}</span>
   <div class="boost-track"><div class="boost-fill" style="width:${Math.min(100,(s.boost||0)*9)}%"></div></div></div>
  <div class="channels">
  ${s.categories.map(cat=>`
@@ -650,8 +648,8 @@ function threadHTML(){
 }
 function audit(s,text){s.audit=s.audit||[];s.audit.unshift({time:now(),actor:myId(),text});s.audit=s.audit.slice(0,80)}
 /* ---------- モーダル / ポップオーバー ---------- */
-function openModal(html,wide=false){
- $("#modal-root").innerHTML=`<div class="overlay" data-action="overlay"><div class="modal ${wide?"wide":""}" role="dialog">${html}</div></div>`}
+function openModal(html,wide=false,cls=""){
+ $("#modal-root").innerHTML=`<div class="overlay ${cls}" data-action="overlay"><div class="modal ${wide?"wide":""} ${cls}" role="dialog">${html}</div></div>`}
 function closeModal(){$("#modal-root").innerHTML=""}
 function closePopover(){$("#popover-root").innerHTML=""}
 function modalShell(title,body,foot=""){
@@ -659,7 +657,12 @@ function modalShell(title,body,foot=""){
  <div class="modal-body">${body}</div>${foot?`<div class="modal-foot">${foot}</div>`:""}`}
 function popoverAt(x,y,html,cls=""){
  const r=$("#popover-root");
- r.innerHTML=`<div class="popover ${cls}" style="left:${Math.max(8,Math.min(x,innerWidth-360))}px;top:${Math.max(8,Math.min(y,innerHeight-420))}px">${html}</div>`}
+ r.innerHTML=`<div class="popover ${cls}" style="left:0;top:0;visibility:hidden">${html}</div>`;
+ const el=r.firstElementChild;
+ const w=el.offsetWidth,h=el.offsetHeight;
+ el.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+"px";
+ el.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+"px";
+ el.style.visibility="visible"}
 function profileCard(u){
  const s=server();
  const roles=s?(s.roles||[]).filter(r=>(s.memberRoles[u.id]||[]).includes(r.id)):[];
@@ -852,7 +855,8 @@ function serverSettingsModal(tab){
   ${nav.map(([v,l])=>`<button class="${t===v?"sel":""}" data-action="ss-tab" data-id="${v}">${l}</button>`).join("")}
   <div class="sn-head" style="margin-top:14px">Hibiki</div>
   <button data-action="close-modal">閉じる </button></nav>
- <div class="settings-main">${body}</div></div>`,true);
+ <div class="settings-main">${body}</div>
+ <button class="settings-close" data-action="close-modal" title="閉じる (Esc)">${icon("x",20)}<span>ESC</span></button></div>`,true,"settings-full");
 }
 function eventsModal(){
  const s=server();if(!s)return;
@@ -955,7 +959,7 @@ function settingsModal(tab){
    <input type="color" id="pf-theme2" value="${u.theme2||"#eb459e"}"></div></div>
   <div class="field"><label>プロフィールバッジ（最大4つ）</label><div class="preset-grid">
   ${"      ".split(" ").map(b=>
-   `<button class="preset ${(u.badges||[]).includes(b)?"sel":""}" data-action="toggle-badge" data-id="${b}" style="background:#4e5058;min-width:46px;font-size:18px">${b}</button>`).join("")}
+   `<button class="preset ${(u.badges||[]).includes(b)?"sel":""}" data-action="toggle-badge" data-id="${b}" style="background:#4e5058;min-width:46px" title="${b}">${icon(b,20)}</button>`).join("")}
  </div></div>
  <div class="switch-row"><div class="sl">名前を光らせる<small>グラデーション名にグロー効果</small></div>
   <button class="switch ${u.glow?"on":""}" data-action="toggle-glow"></button></div>
@@ -1040,7 +1044,8 @@ function settingsModal(tab){
   <button class="${t==="data"?"sel":""}" data-action="settings-tab" data-id="data">データ</button>
   <div class="sn-head" style="margin-top:14px">Hibiki</div>
   <button data-action="close-modal">閉じる </button></nav>
- <div class="settings-main">${body}</div></div>`,true);
+ <div class="settings-main">${body}</div>
+ <button class="settings-close" data-action="close-modal" title="閉じる (Esc)">${icon("x",20)}<span>ESC</span></button></div>`,true,"settings-full");
 }
 function readImage(file,max,cb){
  if(!file)return;
@@ -1238,7 +1243,7 @@ document.addEventListener("click",e=>{
    if(state.voice&&state.voice.channelId===cid){leaveVoice()}
    else joinVoice(cid);break}
  case "emoji":{const r=t.getBoundingClientRect();
-  popoverAt(r.left-300,r.top-380,`<div class="pop-head">絵文字</div>
+  popoverAt(r.right-424,r.top-440,`<div class="pop-head">絵文字</div>
    <div class="emoji-grid msg-emoji-grid">${MSG_EMOJIS.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>
    <div class="pop-head">オリジナルアイコン</div>
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
@@ -1246,7 +1251,7 @@ document.addEventListener("click",e=>{
     ${server().emojis.map(e=>`<button data-action="insert-emoji" data-id=":${e.name}: " title=":${e.name}:">${esc(e.emoji)}</button>`).join("")}</div>`:""}`,"emoji-pop");break}
  case "insert-emoji":{const ta=$("#composer");if(ta){ta.value+=id;ta.focus()}break}
  case "react-picker":{const r=t.getBoundingClientRect();
-  popoverAt(r.left-280,r.bottom+4,`<div class="pop-head">リアクション</div><div class="emoji-grid">
+  popoverAt(r.right-424,r.bottom+4,`<div class="pop-head">リアクション</div><div class="emoji-grid">
    ${REACTION_ICONS.map(([em,label])=>`<button data-action="react" data-id="${id}" data-emoji="${em}" title="${label}">${icon(em,26)}</button>`).join("")}</div>
    <div class="pop-head">絵文字</div><div class="emoji-grid msg-emoji-grid">
    ${MSG_EMOJIS.slice(0,24).map(e=>`<button data-action="react" data-id="${id}" data-emoji="${e}">${e}</button>`).join("")}</div>
@@ -1278,7 +1283,7 @@ document.addEventListener("click",e=>{
   if(isOnline())api("/api/messages/"+id,"DELETE").catch(()=>{});
   break}
  case "profile":{const u=state.users[id];const r=t.getBoundingClientRect();
-  popoverAt(Math.max(8,r.left-310),Math.max(8,Math.min(r.top,innerHeight-460)),profileCard(u),"profile-pop");break}
+  popoverAt(r.right+12<innerWidth-320?r.right+12:r.left-312,r.top,profileCard(u),"profile-pop");break}
  case "my-profile":settingsModal("profile");break;
  case "open-settings":settingsModal("profile");break;
  case "settings-tab":settingsModal(id);break;

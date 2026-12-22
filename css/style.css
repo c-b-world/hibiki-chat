@@ -518,3 +518,92 @@ body{font-family:"gg sans","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;f
 .msg-text.jumbo{font-size:44px;line-height:1.25}
 .msg-emoji-grid button{font-size:22px}
 .msg-emoji{font-size:16px}
+
+/* ===== v7 Discord clone fidelity ===== */
+body{font-size:16px}
+::-webkit-scrollbar{width:16px}
+::-webkit-scrollbar-thumb{background:#1a1b1e;border:4px solid var(--chat);border-radius:8px;min-height:40px}
+::-webkit-scrollbar-track{background:transparent}
+.sidebar ::-webkit-scrollbar-thumb{border-color:var(--side)}
+.members::-webkit-scrollbar-thumb{border-color:var(--side)}
+.rail{padding-top:12px;gap:8px}
+.sidebar{border-radius:8px 0 0 0}
+.server-head.plain{height:48px;padding:0 16px;font-size:16px;font-weight:700;color:#fff;box-shadow:0 1px 0 rgba(0,0,0,.3),0 1.5px 0 rgba(0,0,0,.1)}
+body.theme-light .server-head.plain{color:var(--text)}
+.server-banner{height:136px}
+.boost-bar{cursor:pointer}
+.boost-label{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.channels{padding:0 8px 16px}
+.cat-row{padding:18px 2px 4px;font-size:12px}
+.chan{height:34px;padding:0 8px;margin:1px 0;font-size:16px;font-weight:500;border-radius:4px}
+.chan.active{color:#fff;font-weight:500}
+.chan .hash svg{width:20px;height:20px}
+.user-panel{height:52px;padding:0 8px;gap:0;background:#232428}
+.user-panel .who{padding:4px 6px;margin-right:2px}
+.user-panel .uname{font-size:14px;line-height:1.2}
+.user-panel .ustatus{font-size:12px;line-height:1.2}
+.icon-btn{width:32px;height:32px}
+.chat-head{padding:0 8px 0 16px;box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.chat-head h1{font-size:16px}
+.head-search{width:144px;height:24px;padding:2px 6px;font-size:14px}
+.head-search:focus{width:240px}
+.messages{display:flex;flex-direction:column;padding:0 0 24px}
+.messages>*{flex:none}
+.messages>.chan-hero{margin-top:auto}
+.chan-hero{margin:16px 16px 0;border-bottom:0;padding:0 0 8px}
+.date-div{margin:24px 16px 8px}
+.msg{padding:2px 16px;margin-top:17px}
+.msg.grouped{margin-top:0;padding-top:1px;padding-bottom:1px}
+.msg-author{font-weight:500}
+.msg-time{font-size:12px;margin-left:4px}
+.msg-text{font-size:16px;line-height:1.375;color:#dbdee1}
+body.theme-light .msg-text{color:var(--text)}
+.grad-name{font-weight:600}
+.reaction{background:rgba(0,0,0,.15);border-radius:8px;padding:3px 6px}
+.composer-wrap{padding:0 16px 24px}
+.composer{min-height:44px;align-items:center;padding:0 8px 0 16px;border-radius:8px;gap:8px}
+.composer textarea{padding:11px 0;font-size:16px;line-height:1.375;height:44px}
+.comp-btn{width:36px;height:44px}
+.slash-hint{display:none}
+.typing{height:24px;font-size:14px}
+.members{width:240px;padding:24px 0 20px 8px}
+.role-head{padding:24px 8px 4px}
+.role-head:first-child{padding-top:0}
+.member{height:42px;padding:1px 8px;gap:12px}
+.member .mname{font-size:16px;font-weight:500}
+.member .mstatus{font-size:12px}
+.frame{inset:-10%}
+.frame-deco{font-size:13px}
+.popover{box-shadow:0 8px 16px rgba(0,0,0,.5)}
+.profile-pop{width:300px;padding:0;overflow:hidden;background:var(--side2)}
+.profile-pop .btn{width:calc(100% - 32px);margin:0 16px 16px;text-align:center}
+.emoji-pop{width:424px;max-width:94vw;max-height:min(480px,72dvh);overflow-y:auto;background:#2b2d31;border-radius:8px;padding:12px}
+.emoji-grid{grid-template-columns:repeat(10,1fr)}
+.emoji-grid button{height:40px;padding:0;border-radius:4px}
+.emoji-grid button:hover{background:var(--hover)}
+.msg-emoji-grid button{font-size:24px}
+.overlay.settings-full{padding:0;background:var(--chat)}
+.modal.settings-full{max-width:none;width:100%;height:100dvh;max-height:none;border-radius:0;overflow:hidden}
+.settings-layout{grid-template-columns:1fr 800px 1fr;height:100dvh;min-height:0;position:relative}
+.settings-nav{display:flex;flex-direction:column;align-items:flex-end;background:var(--side);border-radius:0;padding:60px 6px 60px 20px;overflow-y:auto}
+.settings-nav>*{width:192px}
+.settings-nav button{font-size:16px;padding:6px 10px;margin:1px 0}
+.settings-main{padding:60px 40px 80px;max-height:none;overflow-y:auto}
+.settings-main h3{font-size:20px;font-weight:700}
+.settings-close{position:absolute;top:60px;right:24px;width:36px;height:36px;border:2px solid var(--faint);border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.settings-close span{position:absolute;top:40px;font-size:11px;font-weight:700}
+.settings-close:hover{color:var(--text);border-color:var(--text)}
+@media(max-width:1100px){.settings-layout{grid-template-columns:218px 1fr}.settings-nav{align-items:stretch}}
+input[type=color]{width:70px;height:40px;border:1px solid var(--active);border-radius:4px;background:var(--rail);padding:3px}
+input[type=file]{font-size:13px;color:var(--muted)}
+input[type=file]::file-selector-button{background:#4e5058;color:#fff;border:0;border-radius:4px;padding:7px 14px;font-weight:600;cursor:pointer;margin-right:10px}
+.switch-row{padding:12px 0;border-bottom:1px solid var(--active)}
+.modal{border-radius:8px}
+.auth-modal{max-width:480px}
+@media(max-width:768px){
+ .members{display:none}
+ .composer-wrap{padding:0 8px 12px}
+ .msg{padding:2px 8px}
+ .settings-main{padding:24px 16px 60px}
+ .settings-nav{padding:24px 6px}
+}
