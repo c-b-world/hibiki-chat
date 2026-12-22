@@ -511,7 +511,7 @@ function renderMain(){
     ${list.map(u=>`
     <div class="friend-row"><button data-action="profile" data-id="${u.id}">${avatarHTML(u,40)}</button>
      <div><div class="fname">${nameHTML(u)}</div>
-     <div class="fsub">${esc(u.username)} ・ ${esc(u.statusText||u.status)}</div></div>
+     <div class="fsub">@${esc(u.username)} ・ ${esc(u.statusText||u.status)}</div></div>
      <div class="friend-actions"><button class="circle-btn" data-action="open-dm" data-id="${u.id}" title="メッセージ">${icon("chat",18)}</button>
      <button class="circle-btn" data-action="profile" data-id="${u.id}" title="その他">${icon("dots",18)}</button></div>
     </div>`).join("")||'<div class="empty">表示できるフレンドがいません</div>'}`}
@@ -804,7 +804,7 @@ function profileCard(u){
  <div class="pp-banner" style="background:${u.bannerImg?`url(${u.bannerImg}) center/cover`:u.banner}">
   ${u.effect?`<span class="profile-effect">${["","","","",""].map((e,i)=>`<i style="left:${8+i*18}%;top:${18+(i%3)*24}%;animation-delay:${i*.35}s">${e}</i>`).join("")}</span>`:""}</div>
  <div class="pp-body"><div class="pp-avatar">${avatarHTML(u,80)}</div>
-  <div class="pp-name">${nameHTML(u)}</div><div class="pp-user">${esc(u.username)}${u.pronouns?` ・ ${esc(u.pronouns)}`:""} ${u.bot?'・ <span class="bot-tag">BOT</span>':""}</div>
+  <div class="pp-name">${nameHTML(u)}</div><div class="pp-user">@${esc(u.username)}${u.pronouns?` ・ ${esc(u.pronouns)}`:""} ${u.bot?'・ <span class="bot-tag">BOT</span>':""}</div>
   ${u.statusText?`<div style="margin-top:6px;font-size:13px">${esc(u.statusText)}</div>`:""}
   ${u.bio?`<div class="pp-bio">${esc(u.bio)}</div>`:""}
   ${u.activity?`<div class="activity-box">${icon("rocket",15)} <b>${esc(u.activity)}</b><br><span style="color:var(--muted)">プレイ中</span></div>`:""}

@@ -256,7 +256,7 @@ export default {
       const username = String(body.username || "").trim().toLowerCase();
       const password = String(body.password || "");
       const displayName = String(body.displayName || username).trim().slice(0, 32);
-      if (!/^[a-z0-9_]{3,24}$/.test(username)) return err("ユーザー名は英数字と_で3〜24文字にしてください");
+      if (!/^[a-z0-9_+*-]{6,31}$/.test(username)) return err("ユーザー名は半角英数字・_・-・+・*で6〜31文字にしてください");
       if (password.length < 6) return err("パスワードは6文字以上にしてください");
       const taken = await env.DB.prepare("SELECT id FROM users WHERE username=?").bind(username).first();
       if (taken) return err("そのユーザー名は使われています", 409);
@@ -428,7 +428,7 @@ export default {
       let username = me.username;
       if (body.username && String(body.username).trim().toLowerCase() !== me.username) {
         username = String(body.username).trim().toLowerCase();
-        if (!/^[a-z0-9_]{3,24}$/.test(username)) return err("ユーザー名は英数字と_で3〜24文字にしてください");
+        if (!(me.is_admin ? /^[a-z0-9_+*-]{1,31}$/ : /^[a-z0-9_+*-]{6,31}$/).test(username)) return err(me.is_admin?"ユーザー名は半角英数字・_・-・+・*で1〜31文字にしてください":"ユーザー名は半角英数字・_・-・+・*で6〜31文字にしてください");
         const taken = await env.DB.prepare("SELECT id FROM users WHERE username=? AND id<>?")
           .bind(username, me.id).first();
         if (taken) return err("そのユーザー名は使われています", 409);
