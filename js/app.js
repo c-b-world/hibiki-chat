@@ -862,8 +862,8 @@ function createServerFrom(name,icon,c1,c2,invite){
  invite:invite||uid(),owner:myId(),boost:0,
  roles:[{id:"r1",name:"管理者",color:c1,grad:[c1,c2]}],
  memberRoles:{me:["r1"],kinako:[],hibiki_bot:[]},
- categories:[{id:uid(),name:"テキストチャンネル",channels:[mkCh("雑談","text","ようこそ！"),mkCh("お知らせ","announce")]},
-       {id:uid(),name:"ボイスチャンネル",channels:[mkCh("ロビー","voice")]}]};
+ categories:[{id:uid(),name:"テキストチャンネル",channels:[mkCh("ルール","text","サーバーのルール"),mkCh("お知らせ","announce"),mkCh("general","text","ようこそ！")]},
+       {id:uid(),name:"ボイスチャンネル",channels:[mkCh("ボイスチャット","voice")]}]};
  state.servers.push(s);
  state.messages[s.categories[0].channels[0].id]=[
  {id:uid(),author:"hibiki_bot",text:`**${name}** へようこそ！サーバー名をクリックすると招待・設定・チャンネル作成ができます。`,time:now(),reactions:{},pinned:true}];

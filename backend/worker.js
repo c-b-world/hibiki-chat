@@ -423,8 +423,10 @@ export default {
           `linear-gradient(135deg,${(body.grad || ["#5865f2"])[0]},${(body.grad || ["", "#ec4899"])[1]})`,
           me.id, invite, now()).run();
       await env.DB.prepare("INSERT INTO members(server_id,user_id,role) VALUES(?,?,?)").bind(sid, me.id, "admin").run();
-      const chans = [["雑談", "text", "ようこそ", "テキストチャンネル"],
-        ["お知らせ", "announce", "", "テキストチャンネル"], ["ロビー", "voice", "", "ボイスチャンネル"]];
+      const chans = [["ルール", "text", "サーバーのルール", "テキストチャンネル"],
+        ["お知らせ", "announce", "", "テキストチャンネル"],
+        ["general", "text", "ようこそ", "テキストチャンネル"],
+        ["ボイスチャット", "voice", "", "ボイスチャンネル"]];
       for (let i = 0; i < chans.length; i++) {
         await env.DB.prepare("INSERT INTO channels(id,server_id,name,type,topic,category,position) VALUES(?,?,?,?,?,?,?)")
           .bind(uid(), sid, chans[i][0], chans[i][1], chans[i][2], chans[i][3], i).run();
