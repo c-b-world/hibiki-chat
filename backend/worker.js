@@ -118,7 +118,25 @@ function publicUser(u) {
 }
 async function ensureSeed(env) {
   const existing = await env.DB.prepare("SELECT id FROM servers LIMIT 1").first();
-  if (existing) return;
+  if (existing) {
+    const official = await env.DB.prepare("SELECT id FROM servers WHERE invite='hibiki'").first();
+    if (official) {
+      const rule = await env.DB.prepare(
+        "SELECT id FROM channels WHERE server_id=? AND name='ルール'").bind(official.id).first();
+      if (!rule) {
+        const cid = uid();
+        await env.DB.prepare(
+          "INSERT INTO channels(id,server_id,name,type,topic,category,position) VALUES(?,?,?,?,?,?,?)")
+          .bind(cid, official.id, "ルール", "text", "サーバーのルール", "テキストチャンネル", -1).run();
+        await env.DB.prepare(
+          "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at,pinned) VALUES(?,?,?,?,?,?,?,1)")
+          .bind(uid(), cid, "hibiki_bot",
+            "# Hibiki 公式サーバーのルール\n- 楽しく話そう\n- 荒らし・スパム禁止\n- 個人情報は貼らない\n- 困ったら管理者に相談してね",
+            "{}", "[]", now()).run();
+      }
+    }
+    return;
+  }
   const botId = "hibiki_bot";
   await env.DB.prepare(
     "INSERT OR IGNORE INTO users(id,username,display_name,pass_hash,salt,profile,created_at) VALUES(?,?,?,?,?,?,?)"
@@ -127,7 +145,8 @@ async function ensureSeed(env) {
   await env.DB.prepare("INSERT INTO servers(id,name,icon,grad,banner,owner_id,invite,created_at) VALUES(?,?,?,?,?,?,?,?)")
     .bind(sid, "Hibiki 公式", "H", JSON.stringify(["#5865f2", "#ec4899"]),
       "linear-gradient(135deg,#302b63,#ff3d77)", botId, "hibiki", now()).run();
-  const chans = [["雑談", "text", "なんでもどうぞ", "テキストチャンネル"],
+  const chans = [["ルール", "text", "サーバーのルール", "テキストチャンネル"],
+    ["雑談", "text", "なんでもどうぞ", "テキストチャンネル"],
     ["お知らせ", "announce", "大事なお知らせ", "テキストチャンネル"],
     ["開発ログ", "text", "作ったものを貼る場所", "テキストチャンネル"],
     ["ボカロ", "text", "今日の一曲", "趣味"], ["ゲーム", "text", "音ゲー・Roblox", "趣味"],
