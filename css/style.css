@@ -565,3 +565,8 @@ body.theme-light .popover{background:#fff}
 .user-panel{padding-left:12px}
 .user-panel .who{padding-left:8px}
 .msg-meta{transform:translateY(0px)}
+.msg{padding-left:80px}
+.embed-card{white-space:normal;line-height:1.4}
+.user-panel .who{margin-left:6px}
+.msg-author{font-size:17px}
+.msg-meta{transform:translateY(-2px)}
