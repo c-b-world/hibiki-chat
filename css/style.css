@@ -479,3 +479,6 @@ body.compact .msg .avatar-wrap{display:none}
  border-radius:9px;display:grid;place-items:center;padding:0 5px}
 .user-panel .who{display:block;text-align:left;min-width:0}
 .user-panel .uname,.user-panel .ustatus{width:100%}
+.rail-btn .initial{transform:translateY(-1px);font-size:17px;letter-spacing:0}
+.rail-btn svg{transform:translateY(-1px)}
+.rail-home svg,.rail-add,.rail-btn[data-action="discover"] svg{transform:none}
