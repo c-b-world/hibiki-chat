@@ -250,7 +250,7 @@ function toast(msg){const d=document.createElement("div");d.className="toast";d.
 function gradStyle(u){if(!u.grad)return"";return `background-image:linear-gradient(90deg,${u.grad[0]},${u.grad[1]},${u.grad[0]})`}
 function nameHTML(u,cls=""){const g=u.grad&&u.grad[0]!==u.grad[1];
  return `<span class="${cls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""} ${u.glow?"name-glow":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(u.name)}</span>${(u.badges||[]).map(b=>`<span class="badge" title="バッジ">${icon(ICONS[b]?b:"star",13)}</span>`).join("")}
-   ${u.id===myId()&&state.premium?`<span class="premium-badge">${icon("gem",11)} Premium</span>`:""}`}
+   ${u.admin?`<span class="premium-badge" title="最高権限">${icon("crown",11)} ひびきっち</span>`:""}${u.id===myId()&&state.premium?`<span class="premium-badge">${icon("gem",11)} Premium</span>`:""}`}
 function avatarHTML(u,size=40,presence=true){
  const decoIcon={sakura:"flower",galaxy:"sparkles",fire:"flame",ice:"snow",cat:"cat",crown:"crown",star:"star",heart:"heart"}[u.frame];
  return `<span class="avatar-wrap" style="width:${size}px;height:${size}px">

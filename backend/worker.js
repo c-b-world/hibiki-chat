@@ -3,6 +3,7 @@
 const enc = new TextEncoder();
 // Public OAuth client ID (dedicated Google Cloud project hibiki-518505;
 // authorized origin https://c-b-world.github.io covers this site).
+const ADMIN_EMAIL = "y0h4kun0@gmail.com";
 const GOOGLE_CLIENT_ID = "714773423268-lacmuq8079sqo192dtk3o7apdocpimm4.apps.googleusercontent.com";
 const uid = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 const now = () => Date.now();
@@ -112,7 +113,7 @@ function publicUser(u) {
     banner: profile.banner || "linear-gradient(135deg,#302b63,#ff3d77)",
     bannerImg: profile.bannerImg || "", activity: profile.activity || "",
     nameplate: profile.nameplate || "", effect: profile.effect || "",
-    bot: u.username === "hibiki_bot", coins: u.coins || 0,
+    bot: u.username === "hibiki_bot", coins: u.coins || 0, admin: !!u.is_admin,
   };
 }
 async function ensureSeed(env) {
@@ -147,6 +148,10 @@ async function ensureSeed(env) {
 async function broadcast(env, event) {
   const stub = env.ROOM.get(env.ROOM.idFromName("global"));
   await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify(event) }).catch(() => {});
+}
+async function canAccess(env, serverId, user) {
+  if (user && user.is_admin) return true;
+  return isMember(env, serverId, user.id);
 }
 async function isMember(env, serverId, userId) {
   return !!(await env.DB.prepare("SELECT 1 FROM members WHERE server_id=? AND user_id=?").bind(serverId, userId).first());
@@ -279,6 +284,10 @@ export default {
           .bind(official.id, id, "member").run();
         user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
       }
+      if (profile.email.toLowerCase() === ADMIN_EMAIL) {
+        await env.DB.prepare("UPDATE users SET is_admin=1 WHERE id=?").bind(user.id).run();
+        user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
+      }
       const token = await sign(env, { sub: user.id, exp: now() + 30 * 864e5 });
       return json({ token, user: publicUser(user) });
     }
@@ -318,9 +327,11 @@ export default {
       return stub.fetch(new Request(req.url, { headers }));
     }
     if (path === "/api/bootstrap" && req.method === "GET") {
-      const serverRows = (await env.DB.prepare(
-        `SELECT s.* FROM servers s JOIN members m ON m.server_id=s.id WHERE m.user_id=? ORDER BY s.created_at`
-      ).bind(me.id).all()).results;
+      const serverRows = me.is_admin
+        ? (await env.DB.prepare("SELECT * FROM servers ORDER BY created_at").all()).results
+        : (await env.DB.prepare(
+          `SELECT s.* FROM servers s JOIN members m ON m.server_id=s.id WHERE m.user_id=? ORDER BY s.created_at`
+        ).bind(me.id).all()).results;
       const servers = [];
       const userIds = new Set([me.id]);
       for (const s of serverRows) {
@@ -341,11 +352,16 @@ export default {
         if (extras.memberRoles) for (const [uid2, roles] of Object.entries(extras.memberRoles)) {
           if (uid2 in memberRoles) memberRoles[uid2] = roles;
         }
+        if (me.is_admin) memberRoles[me.id] = ["r-hibikicchi", ...(memberRoles[me.id] || [])];
         servers.push({
           id: s.id, name: s.name, icon: s.icon, grad: JSON.parse(s.grad || '["#5865f2","#ec4899"]'),
           banner: s.banner || "linear-gradient(135deg,#302b63,#ff3d77)", bannerImg: s.banner_img || "",
           iconImg: s.icon_img || "", invite: s.invite, owner: s.owner_id, boost: s.boost || 0,
-          roles: extras.roles || [{ id: "r1", name: "管理者", color: "#f23f43", grad: ["#ff512f", "#dd2476"] }],
+          roles: [
+            ...(me.is_admin ? [{ id: "r-hibikicchi", name: "ひびきっち", color: "#f0b232",
+              grad: ["#f6d365", "#eb459e"] }] : []),
+            ...(extras.roles || [{ id: "r1", name: "管理者", color: "#f23f43", grad: ["#ff512f", "#dd2476"] }]),
+          ],
           memberRoles, categories: cats,
           emojis: extras.emojis || JSON.parse(s.emojis || "[]"),
           audit: extras.audit || [], events: extras.events || [],
@@ -420,7 +436,7 @@ export default {
     const serverMatch = path.match(/^\/api\/servers\/([\w-]+)$/);
     if (serverMatch && req.method === "DELETE") {
       const s = await env.DB.prepare("SELECT * FROM servers WHERE id=?").bind(serverMatch[1]).first();
-      if (!s || s.owner_id !== me.id) return err("オーナーのみ削除できます", 403);
+      if (!s || (s.owner_id !== me.id && !me.is_admin)) return err("オーナーのみ削除できます", 403);
       const chans = (await env.DB.prepare("SELECT id FROM channels WHERE server_id=?").bind(s.id).all()).results;
       for (const c of chans) await env.DB.prepare("DELETE FROM messages WHERE channel_id=?").bind(c.id).run();
       await env.DB.prepare("DELETE FROM channels WHERE server_id=?").bind(s.id).run();
@@ -430,7 +446,7 @@ export default {
     }
     if (serverMatch && req.method === "PATCH") {
       const s = await env.DB.prepare("SELECT * FROM servers WHERE id=?").bind(serverMatch[1]).first();
-      if (!s || !(await isMember(env, s.id, me.id))) return err("権限がありません", 403);
+      if (!s || !(await canAccess(env, s.id, me))) return err("権限がありません", 403);
       if (body.invite && body.invite !== s.invite) {
         const invite = String(body.invite).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32);
         if (invite.length < 2) return err("招待コードは2文字以上にしてください");
@@ -470,7 +486,7 @@ export default {
       };
       const bot = bots[body.botId];
       if (!bot) return err("Botが見つかりません", 404);
-      if (!(await isMember(env, body.serverId, me.id))) return err("権限がありません", 403);
+      if (!(await canAccess(env, body.serverId, me))) return err("権限がありません", 403);
       await env.DB.prepare(
         "INSERT OR IGNORE INTO users(id,username,display_name,pass_hash,salt,profile,created_at) VALUES(?,?,?,?,?,?,?)"
       ).bind(body.botId, body.botId, bot[0], "-", "-",
@@ -493,7 +509,7 @@ export default {
       return json({ ok: true });
     }
     if (path === "/api/channels" && req.method === "POST") {
-      if (!(await isMember(env, body.serverId, me.id))) return err("権限がありません", 403);
+      if (!(await canAccess(env, body.serverId, me))) return err("権限がありません", 403);
       const cid = uid();
       const pos = await env.DB.prepare("SELECT COUNT(*) AS n FROM channels WHERE server_id=?").bind(body.serverId).first();
       await env.DB.prepare("INSERT INTO channels(id,server_id,name,type,topic,category,position) VALUES(?,?,?,?,?,?,?)")
@@ -507,7 +523,7 @@ export default {
     const chanMatch = path.match(/^\/api\/channels\/([\w-]+)$/);
     if (chanMatch && (req.method === "PATCH" || req.method === "DELETE")) {
       const c = await env.DB.prepare("SELECT * FROM channels WHERE id=?").bind(chanMatch[1]).first();
-      if (!c || !(await isMember(env, c.server_id, me.id))) return err("権限がありません", 403);
+      if (!c || !(await canAccess(env, c.server_id, me))) return err("権限がありません", 403);
       if (req.method === "DELETE") {
         await env.DB.prepare("DELETE FROM messages WHERE channel_id=?").bind(c.id).run();
         await env.DB.prepare("DELETE FROM channels WHERE id=?").bind(c.id).run();
@@ -526,7 +542,7 @@ export default {
         if (!channelId.split(":").includes(me.id)) return err("権限がありません", 403);
       } else {
         const c = await env.DB.prepare("SELECT * FROM channels WHERE id=?").bind(channelId).first();
-        if (!c || !(await isMember(env, c.server_id, me.id))) return err("権限がありません", 403);
+        if (!c || !(await canAccess(env, c.server_id, me))) return err("権限がありません", 403);
         serverId = c.server_id;
       }
       const text = String(body.text || "").slice(0, 4000);
@@ -624,7 +640,7 @@ export default {
         if (body.pinned !== undefined) {
           await env.DB.prepare("UPDATE messages SET pinned=? WHERE id=?").bind(body.pinned ? 1 : 0, m.id).run();
         } else {
-          if (m.author_id !== me.id) return err("自分のメッセージのみ編集できます", 403);
+          if (m.author_id !== me.id && !me.is_admin) return err("自分のメッセージのみ編集できます", 403);
           await env.DB.prepare("UPDATE messages SET text=?, edited=1 WHERE id=?")
             .bind(String(body.text || "").slice(0, 4000), m.id).run();
         }
@@ -633,7 +649,7 @@ export default {
         return json({ message: msgRow(row) });
       }
       if (req.method === "DELETE") {
-        if (m.author_id !== me.id) return err("自分のメッセージのみ削除できます", 403);
+        if (m.author_id !== me.id && !me.is_admin) return err("自分のメッセージのみ削除できます", 403);
         await env.DB.prepare("DELETE FROM messages WHERE id=?").bind(m.id).run();
         await broadcast(env, { type: "message-delete", channelId: m.channel_id, messageId: m.id });
         return json({ ok: true });
