@@ -898,6 +898,80 @@ function serverExtraBody(t,s){
    <button class="btn" data-action="export-template" style="margin-top:12px">テンプレートを書き出す</button>`;
  return "";
 }
+const PERMISSIONS=[
+ ["一般的なサーバー権限",["チャンネルの表示","チャンネルの管理","ロールの管理","絵文字の作成","絵文字の管理","スタンプの作成","スタンプの管理","サウンドボードの作成","サウンドボードの管理","サーバーインサイトを見る","監査ログを表示","Webhookの管理","サーバー管理"]],
+ ["メンバーシップ権限",["招待を作成","メンバーを変更","メンバーをタイムアウト","メンバーをキック","メンバーをBAN"]],
+ ["テキストチャンネル権限",["メッセージを送信","スレッドでメッセージを送信","埋め込みリンク","ファイルを添付","リアクションの追加","カスタム絵文字の使用","カスタムスタンプの使用","@everyone、@here、全てのロールにメンション","外部の絵文字を使用する","外部のスタンプを使用する","メッセージの管理","スレッドの管理","メッセージ履歴を読む","テキスト読み上げメッセージを送信する","アンケートの作成","メッセージをピン留めする"]],
+ ["ボイスチャンネル権限",["接続","発言","カメラ","外部のサウンドを使用","サウンドボードを使用","音声検出機能を使用","優先スピーカー","メンバーをミュート","メンバーのスピーカーミュート","メンバーを移動","ボイスチャンネルのステータスを設定"]],
+ ["ステージチャンネル権限",["ステージチャンネルに話すことをリクエスト","イベントの作成・編集・キャンセル"]],
+ ["高度な権限",["管理者"]]];
+const DEFAULT_PERMS=["チャンネルの表示","招待を作成","メッセージを送信","スレッドでメッセージを送信","埋め込みリンク","ファイルを添付","リアクションの追加","カスタム絵文字の使用","カスタムスタンプの使用","外部の絵文字を使用する","外部のスタンプを使用する","メッセージ履歴を読む","アンケートの作成","接続","発言","カメラ","外部のサウンドを使用","サウンドボードを使用","音声検出機能を使用","ステージチャンネルに話すことをリクエスト","ボイスチャンネルのステータスを設定"];
+const ROLE_COLORS=[["デフォルト","#99aab5"],["ティール","#1abc9c"],["グリーン","#2ecc71"],["ブルー","#3498db"],["パープル","#9b59b6"],["マゼンタ","#e91e63"],["イエロー","#f1c40f"],["オレンジ","#e67e22"],["レッド","#e74c3c"],["グレーブルー","#607d8b"],["アクア","#11806a"],["ダークグリーン","#1f8b4c"],["ダークブルー","#206694"],["ダークパープル","#71368a"],["ダークマゼンタ","#ad1457"],["ゴールド","#c27c0e"],["ダークオレンジ","#a84300"],["ダークレッド","#992d22"],["ダークグレー","#979c9f"],["ライトグレー","#b3b8bb"]];
+function roleEditModal(roleId,tab="display"){
+ const s=server();const r=(s.roles||[]).find(x=>x.id===roleId);if(!r)return;
+ r.perms=r.perms||{};DEFAULT_PERMS.forEach(k=>{if(r.perms[k]===undefined)r.perms[k]=true});
+ const members=Object.keys(s.memberRoles).filter(id=>(s.memberRoles[id]||[]).includes(r.id));
+ let body="";
+ if(tab==="display")body=`
+  <div class="field"><label>ロールの名前</label>
+   <input type="text" id="re-name" value="${esc(r.name)}" maxlength="100"></div>
+  <div class="field"><label>ロールの色</label>
+   <div style="display:flex;gap:6px;flex-wrap:wrap">
+    ${ROLE_COLORS.map(([n,c])=>`<button title="${n}" data-action="role-color" data-id="${r.id}" data-color="${c}"
+      style="width:28px;height:28px;border-radius:4px;background:${c};${r.color===c?"outline:2px solid #fff":""}"></button>`).join("")}
+    <input type="color" id="re-color" value="${r.color||"#99aab5"}">
+    <input type="color" id="re-color2" value="${r.grad?r.grad[1]:r.color||"#99aab5"}" title="グラデーション終点">
+   </div><div class="hint">2色選ぶとグラデーション名になります</div></div>
+  <div class="switch-row"><div class="sl">オンラインメンバーとは別にロールメンバーを表示する</div>
+   <button class="switch ${r.hoist?"on":""}" data-action="role-flag" data-id="${r.id}" data-perm="hoist"></button></div>
+  <div class="switch-row"><div class="sl">誰でもこのロールにメンションできるようにする</div>
+   <button class="switch ${r.mentionable?"on":""}" data-action="role-flag" data-id="${r.id}" data-perm="mentionable"></button></div>
+  <div class="field" style="margin-top:16px"><label>プレビュー</label>
+   <div style="background:var(--chat);border:1px solid #3f4147;border-radius:8px;padding:14px">
+    <b style="background:linear-gradient(90deg,${r.grad?r.grad[0]:r.color},${r.grad?r.grad[1]:r.color});
+     -webkit-background-clip:text;background-clip:text;color:transparent">${esc(me().name)}</b>
+    <span style="color:var(--faint);font-size:12px"> 今日 12:00</span>
+    <div>ロールカラーのプレビューです</div></div></div>
+  <button class="btn" data-action="role-save" data-id="${r.id}">変更を保存</button>
+  <button class="btn red" data-action="delete-role" data-id="${r.id}" style="margin-left:8px">ロールを削除</button>`;
+ else if(tab==="perms")body=`
+  <div class="field"><input type="text" id="perm-search" placeholder="権限を検索"></div>
+  ${PERMISSIONS.map(([cat,list])=>`<div class="perm-cat">
+    <div class="pop-head" style="padding-left:0">${cat}</div>
+    ${list.map(name=>`<div class="switch-row perm-row" data-name="${name}">
+      <div class="sl">${name}${name==="管理者"?'<small style="color:var(--red)">この権限を持つメンバーは全ての権限を持ち、チャンネル固有の権限を回避できます</small>':""}</div>
+      <button class="switch ${r.perms[name]?"on":""}" data-action="role-perm2" data-id="${r.id}" data-perm="${name}"></button>
+     </div>`).join("")}</div>`).join("")}`;
+ else body=`
+  <div class="field"><input type="text" placeholder="メンバーを検索"></div>
+  <div class="role-head" style="padding-left:0">メンバー — ${members.length}</div>
+  ${members.map(id=>{const u=state.users[id];return u?`<div class="quest-row" style="padding:10px 12px">
+    ${avatarHTML(u,32)}<div style="flex:1">${nameHTML(u)}</div>
+    <button class="btn gray" data-action="toggle-member-role" data-id="${id}" data-role="${r.id}">外す</button></div>`:""}).join("")
+    ||'<div class="empty">ロールにメンバーがいません</div>'}
+  <div class="role-head" style="padding-left:0">メンバーを追加</div>
+  ${Object.keys(s.memberRoles).filter(id=>!members.includes(id)).map(id=>{const u=state.users[id];
+    return u?`<div class="quest-row" style="padding:10px 12px">${avatarHTML(u,32)}
+    <div style="flex:1">${nameHTML(u)}</div>
+    <button class="btn" data-action="toggle-member-role" data-id="${id}" data-role="${r.id}">追加</button></div>`:""}).join("")}`;
+ openModal(`<div class="settings-layout" style="height:100%">
+  <nav class="settings-nav">
+   <button data-action="ss-tab" data-id="roles">← ロール一覧</button>
+   <div class="sn-head">ロール</div>
+   ${(s.roles||[]).map(x=>`<button class="${x.id===r.id?"sel":""}" data-action="role-edit" data-id="${x.id}">
+     <i style="width:12px;height:12px;border-radius:50%;background:${x.color};display:inline-block"></i> ${esc(x.name)}</button>`).join("")}
+   <button data-action="role-edit" data-id="everyone">デフォルトの権限 @everyone</button>
+  </nav>
+  <div class="settings-main">
+   <h3>ロールを編集 — ${esc(r.name)}</h3>
+   <div class="tabs" style="margin-bottom:20px">
+    ${[["display","表示"],["perms","権限"],["members","メンバーの管理"]]
+      .map(([v,l])=>`<button class="tab ${tab===v?"sel":""}" data-action="role-edit-tab" data-id="${r.id}" data-tab="${v}">${l}</button>`).join("")}
+   </div>${body}
+  </div>
+  <button class="settings-close" data-action="close-modal" title="閉じる (Esc)">${icon("x",20)}<span>ESC</span></button>
+ </div>`,true,"settings-full");
+}
 function serverSettingsModal(tab){
  const s=server(); if(!s)return; ui.ssTab=tab||ui.ssTab||"overview"; const t=ui.ssTab;
  const nav=[[s.name,[["overview","サーバープロフィール"],["servertag","サーバータグ"],["boostperks","ブースト特典"]]],
@@ -918,24 +992,25 @@ function serverSettingsModal(tab){
  <button class="btn gray" data-action="export-template" style="margin-left:8px">テンプレートを書き出す</button>
  <div style="margin-top:22px"><button class="btn red" data-action="delete-server">サーバーを削除</button></div>`;
  }else if(t==="roles"){
- body=`<h3>ロール</h3>
- ${(s.roles||[]).map(r=>`<div class="quest-row" style="padding:12px">
-  <span class="avatar" style="width:34px;height:34px;background:linear-gradient(135deg,${r.grad?r.grad[0]:r.color},${r.grad?r.grad[1]:r.color})"></span>
-  <div style="flex:1"><b>${esc(r.name)}</b><div style="color:var(--muted);font-size:12px">
-   ${Object.values(s.memberRoles).filter(v=>v.includes(r.id)).length} 人</div></div>
-  <button class="btn gray" data-action="delete-role" data-id="${r.id}">削除</button></div>
-  <div style="display:flex;gap:5px;flex-wrap:wrap;margin:-4px 0 12px">
-   ${[["admin","管理者"],["manageChannels","チャンネル管理"],["kick","キック"],["ban","BAN"],
-      ["mentionEveryone","@everyone"],["hoist","メンバー一覧に分けて表示"],["mentionable","メンション可能"]]
-     .map(([k,l])=>`<button class="tag" data-action="role-perm" data-id="${r.id}" data-perm="${k}"
-       style="cursor:pointer;${r.perms?.[k]?"background:var(--accent);color:#fff":""}">${l}</button>`).join("")}
-  </div>`).join("")}
- <div style="display:flex;gap:8px;align-items:center;margin-top:14px">
-  <input type="text" id="role-name" placeholder="新しいロール名" style="flex:1;background:var(--rail);border:0;border-radius:4px;padding:10px;outline:none">
-  <input type="color" id="role-c1" value="#00c6ff"><input type="color" id="role-c2" value="#a855f7">
-  <button class="btn" data-action="create-role">追加</button></div>
- <p style="color:var(--muted);font-size:13px;margin-top:12px">ロール名はグラデーションカラーで表示されます。メンバーへの付与は「メンバー」タブから。</p>`;
- }else if(t==="emoji"){
+ body=`<div style="display:flex;align-items:center;gap:12px">
+   <h3 style="flex:1;margin:0">ロール</h3>
+   <button class="btn" data-action="create-role">ロールを作成</button></div>
+  <p style="color:var(--muted);margin:12px 0 16px;line-height:1.6">ロールを使ってメンバーをグループ化し、権限を割り当てられます。</p>
+  <div class="field"><input type="text" id="role-search" placeholder="検索"></div>
+  <div class="role-head" style="padding-left:0">ロール — ${(s.roles||[]).length+1}</div>
+  ${(s.roles||[]).map(r=>`<div class="quest-row" style="padding:12px">
+    <i style="width:16px;height:16px;border-radius:50%;background:${r.color};flex:none"></i>
+    <div style="flex:1"><b>${esc(r.name)}</b>
+     <div style="color:var(--muted);font-size:12px">メンバー ${Object.values(s.memberRoles).filter(v=>v.includes(r.id)).length}</div></div>
+    <button class="icon-btn" data-action="role-edit" data-id="${r.id}" title="編集">${icon("edit",17)}</button>
+   </div>`).join("")}
+  <div class="quest-row" style="padding:12px">
+    <i style="width:16px;height:16px;border-radius:50%;background:#99aab5;flex:none"></i>
+    <div style="flex:1"><b>デフォルトの権限</b>
+     <div style="color:var(--muted);font-size:12px">@everyone ・ メンバー ${Object.keys(s.memberRoles).length}</div></div>
+    <button class="icon-btn" data-action="role-edit" data-id="everyone" title="編集">${icon("edit",17)}</button>
+  </div>`;
+ }else if(t==="emoji"){ }else if(t==="emoji"){
  body=`<h3>カスタムアイコン</h3>
  <div class="preset-grid">${(s.emojis||[]).map(e=>`<span class="preset" style="background:#4e5058" title=":${e.name}:">${e.emoji} :${e.name}:</span>`).join("")}</div>
  <div style="display:flex;gap:8px;margin-top:16px">
@@ -1586,9 +1661,10 @@ document.addEventListener("click",e=>{
  case "clear-bg-img":state.settings.bgImage="";save();render();settingsModal("appearance");break;
  case "set-accent":state.settings.accent=id;save();render();settingsModal("appearance");break;
  case "ss-banner":s.banner=id;s.bannerImg="";save();render();toast("バナーを変更しました");break;
- case "create-role":{const name=$("#role-name").value.trim();if(!name)break;
-  s.roles.push({id:uid(),name,color:$("#role-c1").value,grad:[$("#role-c1").value,$("#role-c2").value]});audit(s,`がロール「${name}」を作成しました`);
-  save();serverSettingsModal("roles");renderMembers();toast("ロールを追加しました");break}
+ case "create-role":{const r={id:uid(),name:"新しいロール",color:"#99aab5",grad:null,perms:{}};
+  DEFAULT_PERMS.forEach(k=>r.perms[k]=true);
+  s.roles.unshift(r);audit(s,"がロール「新しいロール」を作成しました");
+  save();syncServerExtras();renderMembers();roleEditModal(r.id);break}
  case "delete-role":s.roles=s.roles.filter(r=>r.id!==id);save();serverSettingsModal("roles");renderMembers();break;
  case "save-server-settings":s.name=$("#ss-name").value.trim()||s.name;s.icon=$("#ss-icon").value.trim()||s.icon;
   if($("#ss-invite"))s.invite=$("#ss-invite").value.trim().toLowerCase().replace(/[^a-z0-9-]/g,"")||s.invite;
@@ -1868,6 +1944,16 @@ document.addEventListener("click",e=>{
    state.view="dm";state.activeDM=gid;save();render();toast("グループDMを作成しました");break}
  case "raise-hand":toast("手を挙げました。主催者の承認待ちです");popSound(660);break;
  case "follow-announce":toast("アナウンスチャンネルをフォローしました");break;
+ case "role-edit":if(id==="everyone"){toast("@everyone の権限は各ロールの権限タブで設定できます")}else roleEditModal(id);break;
+ case "role-edit-tab":roleEditModal(id,t.dataset.tab);break;
+ case "role-color":{const r=(s.roles||[]).find(x=>x.id===id);if(r){r.color=t.dataset.color;r.grad=null;save();syncServerExtras();roleEditModal(id)}break}
+ case "role-flag":{const r=(s.roles||[]).find(x=>x.id===id);if(r){r[t.dataset.perm]=!r[t.dataset.perm];save();syncServerExtras();roleEditModal(id)}break}
+ case "role-perm2":{const r=(s.roles||[]).find(x=>x.id===id);if(r){r.perms=r.perms||{};r.perms[t.dataset.perm]=!r.perms[t.dataset.perm];save();syncServerExtras();t.classList.toggle("on")}break}
+ case "role-save":{const r=(s.roles||[]).find(x=>x.id===id);if(!r)break;
+   r.name=$("#re-name").value.trim()||r.name;
+   const c1=$("#re-color").value,c2=$("#re-color2").value;
+   r.color=c1;r.grad=c1!==c2?[c1,c2]:null;
+   save();syncServerExtras();render();roleEditModal(id);toast("ロールを保存しました");break}
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1890,6 +1976,9 @@ document.addEventListener("input",e=>{
  if(act==="dm-search"){ui.dmSearch=e.target.value;const pos=e.target.selectionStart;renderSidebar();
   const inp=$(".dm-search input");inp.focus();inp.setSelectionRange(pos,pos);return}
  if(id==="profile-note"){state.notes=state.notes||{};state.notes[e.target.dataset.noteFor]=e.target.value;save();return}
+ if(id==="perm-search"){const q=e.target.value.trim();
+   document.querySelectorAll(".perm-row").forEach(row=>{
+     row.style.display=!q||row.dataset.name.includes(q)?"":"none"});return}
  if(id==="gif-search"){const q=e.target.value.trim();
    document.querySelectorAll(".gif-grid button").forEach(b=>{
      b.style.display=!q||b.textContent.includes(q)?"":"none"});return}
