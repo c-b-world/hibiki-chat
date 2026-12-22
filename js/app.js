@@ -69,6 +69,7 @@ const ICONS={
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
  wand:'<path d="m5 19 10-10"/><path d="M16 3l.9 2.6L19.5 6.5l-2.6.9L16 10l-.9-2.6L12.5 6.5l2.6-.9zM20 12l.6 1.9 1.9.6-1.9.6L20 17l-.6-1.9-1.9-.6 1.9-.6z"/>',
  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
  logout:'<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3M16 17l5-5-5-5M21 12H9"/>',
 };
 function icon(name,size=20){
@@ -180,6 +181,7 @@ if(!state.users||!state.servers)state=seed();
  Object.values(state.dms||{}).forEach(fixMsgs);
 })();
 /* v2 migration */
+state.mutedChannels=state.mutedChannels||[];
 state.coins=state.coins??1250; state.inventory=state.inventory||[]; state.quests=state.quests||{};
 state.settings={sound:true,compact:false,fontScale:100,reduceMotion:false,notifMentions:true,noiseSuppression:true,...state.settings};
 Object.values(state.users).forEach(u=>{u.activity=u.activity||"";u.nameplate=u.nameplate||"";u.effect=u.effect||"";u.badges=u.badges||[]});
@@ -232,21 +234,21 @@ const chanIcon=(t,size=19)=>icon({text:"hash",announce:"mega",voice:"volume",for
 function renderRail(){
  const unread=s=>allChannels(s).reduce((a,c)=>a+(c.unread||0),0);
  $("#rail").innerHTML=`
- <div class="rail-item ${state.view!=="server"?"active":""}"><button class="rail-btn rail-home" data-action="go-home" title="ダイレクトメッセージ">${icon("chat",24)}</button></div>
+ <div class="rail-item ${state.view!=="server"?"active":""}"><button class="rail-btn rail-home" data-action="go-home" data-tip="ダイレクトメッセージ">${icon("chat",24)}</button></div>
  <div class="rail-sep"></div>
  ${state.servers.map(s=>`<div class="rail-item ${state.view==="server"&&state.activeServer===s.id?"active":""}">
-  <button class="rail-btn" draggable="true" data-action="open-server" data-id="${s.id}" title="${esc(s.name)}（ドラッグで並び替え）"
+  <button class="rail-btn" draggable="true" data-action="open-server" data-id="${s.id}" data-tip="${esc(s.name)}"
    style="background:${s.iconImg?`url(${s.iconImg}) center/cover`:`linear-gradient(135deg,${s.grad[0]},${s.grad[1]})`}">${s.iconImg?"":patternSVG(s.name)+`<span class="initial">${esc(s.icon&&s.icon.length<=2?s.icon:s.name.slice(0,1))}</span>`}</button>
   ${unread(s)?`<span class="rail-badge">${unread(s)}</span>`:""}</div>`).join("")}
- <div class="rail-item"><button class="rail-btn rail-add" data-action="add-server" title="サーバーを追加">${icon("plus",24)}</button></div>
- <div class="rail-item"><button class="rail-btn rail-add" data-action="discover" title="サーバーを探す">${icon("compass",23)}</button></div>`;
+ <div class="rail-item"><button class="rail-btn rail-add" data-action="add-server" data-tip="サーバーを追加">${icon("plus",24)}</button></div>
+ <div class="rail-item"><button class="rail-btn rail-add" data-action="discover" data-tip="サーバーを探す">${icon("compass",23)}</button></div>`;
 }
 
 /* ---------- サイドバー ---------- */
 function userPanel(){
  const u=me();
  return `<div class="user-panel">
- <button data-action="my-profile" title="プロフィール">${avatarHTML(u,34)}</button>
+ <button data-action="status-picker" title="ステータス">${avatarHTML(u,34)}</button>
  <button class="who" data-action="my-profile"><div class="uname">${nameHTML(u)}</div>
  <div class="ustatus">${esc(u.statusText||{online:"オンライン",idle:"退席中",dnd:"取り込み中",offline:"オフライン"}[u.status])}</div></button>
  <button class="icon-btn ${state.muted?"on":""}" data-action="toggle-mute" title="ミュート">${icon(state.muted?"micOff":"mic",19)}</button>
@@ -285,7 +287,7 @@ function renderSidebar(){
   <button class="cat-row" data-action="toggle-cat" data-id="${cat.id}"><span>${cat.collapsed?"›":""}</span><span>${esc(cat.name)}</span>
    <span class="cat-add" data-action="add-channel" data-id="${cat.id}" title="チャンネルを作成">${icon("plus",16)}</span></button>
   ${cat.collapsed?"":cat.channels.map(c=>`
-   <button class="chan ${state.activeChannel===c.id?"active":""} ${c.unread?"unread":""}" data-action="open-channel" data-id="${c.id}">
+   <button class="chan ${state.activeChannel===c.id?"active":""} ${c.unread?"unread":""} ${state.mutedChannels.includes(c.id)?"muted-chan":""}" data-action="open-channel" data-id="${c.id}">
     <span class="hash">${chanIcon(c.type)}</span><span class="cname">${esc(c.name)}</span>
     ${c.unread?`<span class="cbadge">${c.unread}</span>`:""}
     <span class="cgear" data-action="channel-settings" data-id="${c.id}" title="チャンネル設定">${icon("gear",15)}</span></button>
@@ -411,6 +413,7 @@ function renderMain(){
   <div class="voice-controls">
   ${joined?`<button class="vc-btn ${state.muted?"off":""}" data-action="toggle-mute" title="ミュート">${icon(state.muted?"micOff":"mic",22)}</button>
    <button class="vc-btn" data-action="voice-video" title="カメラ">${icon("video",22)}</button>
+   <button class="vc-btn" data-action="activities" title="アクティビティ">${icon("rocket",22)}</button>
    <button class="vc-btn" data-action="voice-share" title="画面共有">${icon("screen",22)}</button>
    <button class="vc-btn leave" data-action="voice-leave" title="退出">${icon("phone",22)}</button>`
   :`<button class="btn green" data-action="voice-join" style="padding:13px 30px;font-size:16px">${icon("volume",18)} 通話に参加</button>`}
@@ -424,6 +427,7 @@ function renderMain(){
   <span class="hash">${chanIcon(c.type)}</span><h1>${esc(c.name)}</h1>
   ${c.topic?`<span class="topic">${esc(c.topic)}</span>`:""}
   <div class="head-actions">
+  <button class="icon-btn" data-action="toggle-chan-mute" title="通知設定">${icon("bell",19)}</button>
   <button class="icon-btn" data-action="events" title="イベント">${icon("calendar",19)}</button>
   <button class="icon-btn" data-action="inbox" title="受信トレイ（メンション）">${icon("inbox",19)}</button>
   <button class="icon-btn" data-action="pins" title="ピン留め">${icon("pin",18)}</button>
@@ -545,7 +549,10 @@ function threadHTML(){
  <div style="display:flex;gap:10px;margin-bottom:12px">${avatarHTML(u,36)}
   <div><div>${nameHTML(u)} <span style="color:var(--faint);font-size:11px">${fmtTime(m.time)}</span></div>
   ${m.title?`<div style="font-weight:700;margin:4px 0">${esc(m.title)}</div>`:""}
-  <div class="msg-text">${md(m.text)}</div></div></div>
+  <div class="msg-text">${md(m.text)}${(()=>{const lm=m.text.match(/https?:\/\/([^\s/]+)([^\s]*)/);
+   return lm?`<div class="embed-card"><div class="e-site">${esc(lm[1])}</div>
+    <a class="e-title" href="${esc(lm[0])}" target="_blank" rel="noopener">${esc(decodeURIComponent(lm[2]||"/"))}</a>
+    <div style="color:var(--muted);font-size:14px">リンクプレビュー</div></div>`:""})()}</div></div></div>
  <div class="date-div">${(m.thread||[]).length}件の返信</div>
  ${(m.thread||[]).map(r=>{const ru=state.users[r.author];return `
   <div style="display:flex;gap:10px;padding:6px 0">${avatarHTML(ru,32)}
@@ -1041,6 +1048,7 @@ document.addEventListener("click",e=>{
    <button data-action="server-settings"> サーバー設定</button>
    <button data-action="add-category"> カテゴリを作成</button>
    <button data-action="add-channel" data-id="${s.categories[0].id}"># チャンネルを作成</button>
+   <button data-action="server-guide"> サーバーガイド</button>
    <button class="danger" data-action="delete-server"> サーバーを削除</button>`);break}
  case "invite":navigator.clipboard?.writeText(s.invite);toast("招待コード「"+s.invite+"」をコピーしました");closePopover();break;
  case "server-settings":closePopover();serverSettingsModal();break;
@@ -1294,6 +1302,59 @@ document.addEventListener("click",e=>{
    if(!localStorage.getItem("hibiki-welcomed-v2"))showWelcome();break;
  case "logout":closeModal();logout();break;
  case "login-open":closeModal();authModal("login");break;
+ case "toggle-chan-mute":{const cid=state.activeChannel;
+   const i=state.mutedChannels.indexOf(cid);
+   if(i>=0){state.mutedChannels.splice(i,1);toast("このチャンネルの通知をオンにしました")}
+   else{state.mutedChannels.push(cid);toast("このチャンネルをミュートしました")}
+   save();render();break}
+ case "status-picker":{const r=t.getBoundingClientRect();const u=me();
+   popoverAt(r.left,Math.max(8,r.top-330),`
+    <div style="display:flex;gap:10px;align-items:center;padding:6px">${avatarHTML(u,40)}
+     <div><div>${nameHTML(u)}</div><div style="color:var(--muted);font-size:12px">@${esc(u.username)}</div></div></div>
+    <div class="pop-head">ステータス</div>
+    ${[["online","オンライン","#23a55a"],["idle","退席中","#f0b232"],["dnd","取り込み中","#f23f43"],["offline","オフライン","#80848e"]]
+      .map(([v,l,c])=>`<button data-action="set-status" data-id="${v}">
+       <span class="status-dot" style="background:${c}"></span> ${l} ${u.status===v?icon("check",15):""}</button>`).join("")}
+    <button data-action="custom-status">${icon("edit",15)} カスタムステータスを設定</button>
+    <button data-action="open-settings">${icon("gear",15)} ユーザー設定</button>
+    ${isOnline()?`<button class="danger" data-action="logout">${icon("logout",15)} ログアウト</button>`:""}`);break}
+ case "set-status":me().status=id;closePopover();save();render();syncProfile();break;
+ case "custom-status":{closePopover();const v=prompt("カスタムステータス",me().statusText||"");
+   if(v!==null){me().statusText=v.slice(0,60);save();render();syncProfile()}break}
+ case "server-guide":closePopover();openModal(modalShell(esc(s.name)+" サーバーガイド",`
+   <div class="quest-row"><span style="color:var(--accent)">${icon("compass",30)}</span>
+    <div><b>ようこそ！</b><div style="color:var(--muted);font-size:13px">まずはこのチャンネルを見てみよう</div></div></div>
+   ${allChannels(s).filter(c=>c.type!=="voice").slice(0,6).map(c=>`
+    <button class="dm-item" data-action="open-channel" data-id="${c.id}" style="width:100%">
+     <span class="hash">${chanIcon(c.type)}</span><span style="text-align:left"><b>${esc(c.name)}</b>
+     <div style="color:var(--muted);font-size:12px">${esc(c.topic||"")}</div></span></button>`).join("")}
+   <div class="quest-row" style="margin-top:12px"><span style="color:var(--accent)">${icon("users",30)}</span>
+    <div><b>メンバー ${Object.keys(s.memberRoles).length}人</b>
+    <div style="color:var(--muted);font-size:13px">招待コード: ${esc(s.invite)}</div></div></div>`));break;
+ case "activities":openModal(modalShell("アクティビティ",`
+   <div class="shop-grid" style="padding:0">
+    ${[["dice","サイコロ","1〜6を振る","linear-gradient(135deg,#5865f2,#00a8fc)"],
+       ["coin-flip","コイントス","表か裏か","linear-gradient(135deg,#f0b232,#ff7a18)"],
+       ["guess","数字当て","1〜10を当てる","linear-gradient(135deg,#23a55a,#00c6ff)"],
+       ["janken","じゃんけん","Botと対戦","linear-gradient(135deg,#ec4899,#7b5cff)"]]
+      .map(([aid,name,desc,bg])=>`<div class="shop-card">
+       <div class="shop-preview" style="background:${bg};color:#fff">${icon("rocket",48)}</div>
+       <div class="shop-body"><h3>${name}</h3><p>${desc}</p>
+       <button class="btn" data-action="activity-play" data-id="${aid}" style="width:100%">プレイ</button></div></div>`).join("")}
+   </div><div id="activity-result" style="text-align:center;font-size:20px;font-weight:800;padding:14px"></div>`));break;
+ case "activity-play":{const el=$("#activity-result");let text="";
+   if(id==="dice")text="サイコロ: "+(1+Math.floor(Math.random()*6));
+   if(id==="coin-flip")text=Math.random()<.5?"表！":"裏！";
+   if(id==="guess"){const n=1+Math.floor(Math.random()*10);const g=prompt("1〜10の数字を入力");
+     text=g===null?"":(+g===n?"正解！ "+n:"残念、正解は "+n)}
+   if(id==="janken"){const hands=["グー","チョキ","パー"];const bot=hands[Math.floor(Math.random()*3)];
+     const g=prompt("グー / チョキ / パー");text=g?"あなた: "+g+" / Bot: "+bot:""}
+   if(el)el.textContent=text;popSound(760);break}
+ case "shortcuts":openModal(modalShell("キーボードショートカット",`
+   ${[["Ctrl / Cmd + K","クイックスイッチャー"],["Ctrl / Cmd + /","この一覧"],
+      ["Enter","メッセージ送信"],["Shift + Enter","改行"],["Esc","モーダルを閉じる"]]
+     .map(([k,v])=>`<div class="quest-row" style="padding:10px 14px"><code>${k}</code>
+      <span style="color:var(--muted)">${v}</span></div>`).join("")}`));break;
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1338,6 +1399,32 @@ document.addEventListener("change",e=>{
  if(id==="ss-banner-img")readImage(e.target.files[0],1400,d=>{s.bannerImg=d;save();render();toast("バナー画像を設定しました")});
  if(id==="ss-icon-img")readImage(e.target.files[0],512,d=>{s.iconImg=d;save();render();toast("アイコン画像を設定しました")});
 });
+document.addEventListener("contextmenu",e=>{
+ const msgEl=e.target.closest("[data-msg]");
+ const serverEl=e.target.closest("[data-action='open-server']");
+ const chanEl=e.target.closest("[data-action='open-channel']");
+ if(msgEl){e.preventDefault();const id=msgEl.dataset.msg;
+   popoverAt(e.clientX,e.clientY,`
+    <button data-action="react-picker" data-id="${id}">リアクションを追加</button>
+    <button data-action="reply" data-id="${id}">返信</button>
+    <button data-action="open-thread" data-id="${id}">スレッドを作成</button>
+    <button data-action="forward" data-id="${id}">転送</button>
+    <button data-action="pin" data-id="${id}">ピン留め</button>
+    <button data-action="speak" data-id="${id}">読み上げ</button>
+    <button class="danger" data-action="delete-msg" data-id="${id}">メッセージを削除</button>`);return}
+ if(serverEl){e.preventDefault();state.activeServer=serverEl.dataset.id;state.view="server";render();
+   popoverAt(e.clientX,e.clientY,`
+    <button data-action="invite">招待コードをコピー</button>
+    <button data-action="server-settings">サーバー設定</button>
+    <button data-action="server-guide">サーバーガイド</button>
+    <button data-action="events">イベント</button>
+    <button class="danger" data-action="delete-server">サーバーを削除</button>`);return}
+ if(chanEl){e.preventDefault();const id=chanEl.dataset.id;
+   popoverAt(e.clientX,e.clientY,`
+    <button data-action="open-channel" data-id="${id}">チャンネルを開く</button>
+    <button data-action="channel-settings" data-id="${id}">チャンネル設定</button>
+    <button data-action="toggle-chan-mute">通知をミュート切替</button>`);return}
+});
 document.addEventListener("keydown",e=>{
  if(e.key==="Escape"){closeModal();closePopover();ui.editing=null;renderMain();return}
  if(e.target.id==="thread-input"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();
@@ -1349,6 +1436,9 @@ document.addEventListener("keydown",e=>{
    if(isOnline())api("/api/messages/"+m.id,"PATCH",{text:m.text}).catch(()=>{})}
   ui.editing=null;save();renderMain()}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();switcherModal()}
+ if((e.ctrlKey||e.metaKey)&&e.key==="/"){e.preventDefault();
+   document.querySelector("[data-action='shortcuts']")?.click()||openModal(modalShell("キーボードショートカット",
+   "<p>Ctrl / Cmd + K: クイックスイッチャー<br>Enter: 送信 / Shift + Enter: 改行<br>Esc: 閉じる</p>"))}
 });
 document.addEventListener("contextmenu",e=>{
  const railBtn=e.target.closest("[data-action='open-server']");
@@ -1467,7 +1557,8 @@ function handleWS(d){
    if(!list.some(m=>m.id===d.message.id))list.push(d.message);
    if(d.message.author!==myId()){
      if(d.channelId!==state.activeChannel||state.view!=="server"){
-       const ch=allChannels(server()).find(c=>c.id===d.channelId);if(ch)ch.unread=(ch.unread||0)+1}
+       const ch=allChannels(server()).find(c=>c.id===d.channelId);
+       if(ch&&!state.mutedChannels.includes(ch.id))ch.unread=(ch.unread||0)+1}
      if(state.settings.notifMentions&&d.message.text.includes("@"+me().name))popSound(880);
    }
    save();render();return}
