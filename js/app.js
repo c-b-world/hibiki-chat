@@ -276,11 +276,12 @@ function toast(msg){const d=document.createElement("div");d.className="toast";d.
 
 /* ---------- 部品 ---------- */
 function gradStyle(u){if(!u.grad)return"";return `background-image:linear-gradient(90deg,${u.grad[0]},${u.grad[1]},${u.grad[0]})`}
+function isPremium(){return !!(state.premiumUntil&&state.premiumUntil>Date.now())}
 function nameHTML(u,cls=""){const g=u.grad&&u.grad[0]!==u.grad[1];
  const disp=(u.id===myId()&&state.serverNick&&server()&&state.serverNick[server().id])||u.name;
  const fontCls=u.nameFont?"name-font-"+u.nameFont:"";
  return `<span class="${cls} ${fontCls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""} ${u.glow?"name-glow":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(disp)}</span>${(u.badges||[]).map(b=>`<span class="badge" title="バッジ">${icon(ICONS[b]?b:"star",13)}</span>`).join("")}
-   ${u.admin?`<span class="premium-badge" title="最高権限">${icon("crown",11)} ひびきっち</span>`:""}${u.id===myId()&&state.premium?`<span class="premium-badge">${icon("gem",11)} Premium</span>`:""}`}
+   ${u.admin?`<span class="premium-badge" title="最高権限">${icon("crown",11)} ひびきっち</span>`:""}${u.id===myId()&&isPremium()?`<span class="premium-badge">${icon("gem",11)} Premium</span>`:""}`}
 function avatarHTML(u,size=40,presence=true){
  const decoIcon={sakura:"flower",galaxy:"sparkles",fire:"flame",ice:"snow",cat:"cat",crown:"crown",star:"star",heart:"heart"}[u.frame];
  return `<span class="avatar-wrap" style="width:${size}px;height:${size}px">
@@ -374,7 +375,7 @@ function renderSidebar(){
   <button class="cat-row" data-action="toggle-cat" data-id="${cat.id}"><span>${cat.collapsed?"›":""}</span><span>${esc(cat.name)}</span>
    <span class="cat-add" data-action="add-channel" data-id="${cat.id}" title="チャンネルを作成">${icon("plus",16)}</span></button>
   ${cat.collapsed?"":cat.channels.map(c=>`
-   <button class="chan ${state.activeChannel===c.id?"active":""} ${c.unread?"unread":""} ${state.mutedChannels.includes(c.id)?"muted-chan":""}" data-action="open-channel" data-id="${c.id}">
+   <button draggable="true" class="chan ${state.activeChannel===c.id?"active":""} ${c.unread?"unread":""} ${state.mutedChannels.includes(c.id)?"muted-chan":""}" data-action="open-channel" data-id="${c.id}">
     <span class="hash">${chanIcon(c.type)}</span><span class="cname">${esc(c.name)}</span>
     ${c.unread?`<span class="cbadge">${c.unread}</span>`:""}
     <span class="cgear" data-action="channel-settings" data-id="${c.id}" title="チャンネル設定">${icon("gear",15)}</span></button>
@@ -650,7 +651,7 @@ function renderSpecial(el,bgDiv){
     <p>本家では有料のNitro・ブースト・装飾・テーマを、Hibikiでは最初から全開放。<br>
     ボタン1つで全アイテムを受け取れます。</p>
     <button class="btn" data-action="claim-premium" style="background:#fff;color:#5865f2;font-size:16px;padding:13px 34px;margin-top:16px">
-     全特典を無料で受け取る（+100コイン）</button></div>
+     全特典を受け取る（初回無料・30日間）</button></div>
    ${rows.map(([name,desc])=>`<div class="compare-row">
      <span style="color:var(--accent)">${icon("gem",26)}</span>
      <div style="flex:1"><b>${name}</b><div style="color:var(--muted);font-size:13px">${desc}</div></div>
@@ -1199,7 +1200,7 @@ function settingsExtraBody(t,u,st){
  if(t==="tags")return `<h3>タグ</h3>
    <p style="color:var(--muted);line-height:1.7">サーバータグはサーバー設定から変更できます。メンバー一覧の名前横に表示されます。</p>`;
  if(t==="premium")return `<h3>Hibiki Premium</h3>
-   <p style="line-height:1.8">課金要素はすべて無料です。${state.premium?"Premium特典は受け取り済みです。":"Premiumページから全特典を受け取れます。"}</p>
+   <p style="line-height:1.8">課金要素はすべて無料です。${isPremium()?"Premium利用中（残り"+Math.ceil((state.premiumUntil-Date.now())/86400000)+"日）。":"Premiumページから全特典を受け取れます（初回無料・30日、更新300コイン）。"}</p>
    <button class="btn" data-action="go-premium" style="margin-top:12px">Premiumページを開く</button>`;
  if(t==="boosts")return `<h3>サーバーブースト</h3>
    <p style="color:var(--muted);line-height:1.7">ブーストは10コインで何回でもできます（1コメント=1コイン）。</p>
@@ -1869,12 +1870,19 @@ document.addEventListener("click",e=>{
       ["Enter","メッセージ送信"],["Shift + Enter","改行"],["Esc","モーダルを閉じる"]]
      .map(([k,v])=>`<div class="quest-row" style="padding:10px 14px"><code>${k}</code>
       <span style="color:var(--muted)">${v}</span></div>`).join("")}`));break;
- case "claim-premium":
-   earnCoins(100);
-   me().badges=[...new Set([...(me().badges||[]),"gem","crown","star"])].slice(0,4);
-   me().frame="rainbow";me().effect="sparkle";state.premium=true;
-   save();render();syncProfile();confetti();setTimeout(confetti,350);
-   toast("Premium全特典を無料で受け取りました");break;
+ case "claim-premium":{
+   if(isPremium()){const days=Math.ceil((state.premiumUntil-Date.now())/86400000);
+     toast("Premium利用中です（残り"+days+"日）。期限が切れてから更新できます");break}
+   const first=!state.premiumClaimed;
+   const renew=async()=>{
+     if(!first){const ok=await spendCoins(300,"Premium更新（30日）");if(!ok)return}
+     if(first){earnCoins(100);state.premiumClaimed=true}
+     me().badges=[...new Set([...(me().badges||[]),"gem","crown","star"])].slice(0,4);
+     me().frame="rainbow";me().effect="sparkle";
+     state.premium=true;state.premiumUntil=Date.now()+30*86400000;
+     save();render();syncProfile();confetti();
+     toast(first?"Premium全特典を受け取りました（30日間）":"Premiumを30日更新しました")};
+   renew();break}
  case "toggle-animated-avatar":me().animatedAvatar=!me().animatedAvatar;
    save();render();syncProfile();settingsModal("profile");break;
  case "client-theme":state.settings.accent=id;state.settings.bg=t.dataset.bg||"";
@@ -2099,13 +2107,27 @@ function confetti(){if(state.settings.reduceMotion)return;
   ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore()});
  if(++frames<170)requestAnimationFrame(tick);else cv.remove()})();
 }
-let dragServerId=null;
+let dragServerId=null,dragChannelId=null;
 document.addEventListener("dragstart",e=>{
- const b=e.target.closest("[data-action='open-server']");if(b)dragServerId=b.dataset.id});
+ const b=e.target.closest("[data-action='open-server']");if(b)dragServerId=b.dataset.id;
+ const ch=e.target.closest("[data-action='open-channel']");if(ch)dragChannelId=ch.dataset.id});
 document.addEventListener("dragover",e=>{
+ if(dragChannelId&&e.target.closest("[data-action='open-channel']")){e.preventDefault();return}
  const item=e.target.closest(".rail-item");if(!item||!dragServerId)return;e.preventDefault();
  $$(".rail-item").forEach(x=>x.classList.remove("drag-over"));item.classList.add("drag-over")});
 document.addEventListener("drop",e=>{
+ if(dragChannelId){const target=e.target.closest("[data-action='open-channel']");
+   const sv=server();
+   if(target&&sv&&target.dataset.id!==dragChannelId){e.preventDefault();
+     let moved=null,fromCat=null;
+     sv.categories.forEach(cat=>{const i=cat.channels.findIndex(x=>x.id===dragChannelId);
+       if(i>=0){moved=cat.channels.splice(i,1)[0];fromCat=cat}});
+     if(moved){let done=false;
+       sv.categories.forEach(cat=>{const i=cat.channels.findIndex(x=>x.id===target.dataset.id);
+         if(i>=0&&!done){cat.channels.splice(i,0,moved);done=true}});
+       if(!done)fromCat.channels.push(moved);
+       save();render();toast("チャンネルの並びを変えました")}}
+   dragChannelId=null;return}
  const b=e.target.closest("[data-action='open-server']");
  if(!b||!dragServerId||b.dataset.id===dragServerId)return;e.preventDefault();
  const from=state.servers.findIndex(x=>x.id===dragServerId);
