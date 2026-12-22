@@ -842,8 +842,8 @@ function serverExtraBody(t,s){
    <p style="color:var(--muted);margin-top:10px">Hibikiでは全特典が無料で使えます。</p>`;
  if(t==="stickers")return `<h3>スタンプ</h3>
    <p style="color:var(--muted);line-height:1.7">スタンプスロット ${(s.boost||0)>=9?60:(s.boost||0)>=6?45:(s.boost||0)>=3?30:15} 個（ブーストで増加・無料）</p>
-   <div class="emoji-grid" style="grid-template-columns:repeat(6,1fr);margin-top:14px">
-    ${STICKERS.map(([sid,label])=>`<button title="${label}">${stickerSVG(sid,44)}</button>`).join("")}</div>`;
+   <div class="sticker-admin-grid">
+    ${STICKERS.map(([sid,label])=>`<div class="sticker-admin">${stickerSVG(sid,44)}<span>${label}</span></div>`).join("")}</div>`;
  if(t==="soundboard")return `<h3>サウンドボード</h3>
    <p style="color:var(--muted);line-height:1.7">サウンドスロット 8 個。ボイスチャンネルで再生できます。</p>
    <div class="preset-grid" style="margin-top:14px">
@@ -1409,13 +1409,13 @@ document.addEventListener("click",e=>{
  case "attach":$("#attach-file")?.click();break;
  case "gift":{earnCoins(0);confetti();pushMessage("ギフトを贈りました（Hibiki Premium・無料）",myId(),{effect:"confetti"});maybeReply();break}
  case "gif":{const r=t.getBoundingClientRect();
-  popoverAt(r.right-424,r.top-440,`<div class="picker-tabs"><span class="sel">GIF</span><span>スタンプ</span><span>絵文字</span></div>
-   <input placeholder="GIFを検索" style="width:100%;background:var(--rail);border:0;border-radius:4px;padding:9px 10px;outline:none;margin:8px 0">
+  popoverAt(r.right-424,r.top-440,`<div class="picker-tabs"><span class="sel">GIF</span><span data-action="sticker-picker">スタンプ</span><span data-action="emoji">絵文字</span></div>
+   <input id="gif-search" placeholder="GIFを検索" style="width:100%;background:var(--rail);border:0;border-radius:4px;padding:9px 10px;outline:none;margin:8px 0">
    <div class="gif-grid">${["お祝い","笑い","驚き","ハート","拍手","ダンス","猫","ボカロ"]
      .map(l=>`<button data-action="gif-send" data-id="${l}">${l}</button>`).join("")}</div>`,"emoji-pop");break}
  case "gif-send":closePopover();pushMessage("GIF: "+id,myId(),{effect:"confetti"});maybeReply();break;
  case "sticker-picker":{const r=t.getBoundingClientRect();
-  popoverAt(r.right-424,r.top-440,`<div class="picker-tabs"><span>GIF</span><span class="sel">スタンプ</span><span>絵文字</span></div>
+  popoverAt(r.right-424,r.top-440,`<div class="picker-tabs"><span data-action="gif">GIF</span><span class="sel">スタンプ</span><span data-action="emoji">絵文字</span></div>
    <div class="pop-head">スタンプ</div><div class="emoji-grid" style="grid-template-columns:repeat(6,1fr)">
    ${STICKERS.map(([sid,label])=>`<button data-action="sticker" data-id="${sid}" title="${label}">${stickerSVG(sid,44)}</button>`).join("")}</div>`,"emoji-pop");break}
  case "sticker":closePopover();pushMessage("",myId(),{sticker:id});maybeReply();break;
@@ -1445,7 +1445,7 @@ document.addEventListener("click",e=>{
    if(state.voice&&state.voice.channelId===cid){leaveVoice()}
    else joinVoice(cid);break}
  case "emoji":{const r=t.getBoundingClientRect();
-  popoverAt(r.right-424,r.top-496,`<div class="picker-tabs"><span>GIF</span><span>スタンプ</span><span class="sel">絵文字</span></div><input id="emoji-search" placeholder="絵文字を検索" style="width:100%;background:var(--rail);border:0;border-radius:4px;padding:9px 10px;outline:none;margin-bottom:8px">
+  popoverAt(r.right-424,r.top-496,`<div class="picker-tabs"><span data-action="gif">GIF</span><span data-action="sticker-picker">スタンプ</span><span class="sel">絵文字</span></div><input id="emoji-search" placeholder="絵文字を検索" style="width:100%;background:var(--rail);border:0;border-radius:4px;padding:9px 10px;outline:none;margin-bottom:8px">
    <div class="pop-head">絵文字</div>
    <div class="emoji-grid msg-emoji-grid">${MSG_EMOJIS.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>
    <div class="pop-head">オリジナルアイコン</div>
@@ -1797,6 +1797,9 @@ document.addEventListener("input",e=>{
  if(act==="dm-search"){ui.dmSearch=e.target.value;const pos=e.target.selectionStart;renderSidebar();
   const inp=$(".dm-search input");inp.focus();inp.setSelectionRange(pos,pos);return}
  if(id==="profile-note"){state.notes=state.notes||{};state.notes[e.target.dataset.noteFor]=e.target.value;save();return}
+ if(id==="gif-search"){const q=e.target.value.trim();
+   document.querySelectorAll(".gif-grid button").forEach(b=>{
+     b.style.display=!q||b.textContent.includes(q)?"":"none"});return}
  if(id==="emoji-search"){const q=e.target.value.trim();
    document.querySelectorAll(".emoji-pop .msg-emoji-grid button").forEach(b=>{
      b.style.display=!q||b.textContent.includes(q)?"":"none"});return}
