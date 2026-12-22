@@ -421,3 +421,5 @@ body.compact .msg .avatar-wrap{display:none}
  .msg{padding-right:16px}
  .head-search{display:none}
 }
+.rail-btn .initial{position:absolute;inset:0;display:grid;place-items:center;
+ text-align:center;line-height:1;font-size:16px;font-weight:700}
