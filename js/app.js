@@ -587,10 +587,11 @@ function renderMembers(){
   ${u.statusText?`<div class="mstatus">${esc(u.statusText)}</div>`:""}</span></button>`}).join("")}`).join("");
 }
 function render(){
+ document.querySelector(".ac-pop")?.remove();
  document.body.className="theme-"+state.settings.theme+(state.settings.compact?" compact":"");
  document.documentElement.style.setProperty("--accent",state.settings.accent);
  document.body.style.fontSize=(15*(state.settings.fontScale||100)/100)+"px";
- document.body.style.filter=`saturate(${state.settings.saturation||100}%)`;
+ document.getElementById("app").style.filter=`saturate(${state.settings.saturation||100}%)`;
  document.documentElement.style.setProperty("--msg-spacing",(state.settings.msgSpacing||100)/100);
  document.body.classList.toggle("underline-links",!!state.settings.underlineLinks);
  renderRail();renderSidebar();renderMain();renderMembers();try{attachVoiceMedia()}catch(e){}
