@@ -107,7 +107,14 @@ const BG_PRESETS=[
  ["キャンディ","linear-gradient(135deg,#ff9ecb,#a855f7,#00c6ff)"],["エンバー","linear-gradient(135deg,#1a0505,#571c0c,#ff7a18)"]];
 const FRAMES=[["none","なし"],["neon","ネオン"],["gold","ゴールド"],["sakura","サクラ"],["galaxy","ギャラクシー"],["rainbow","レインボー"],["fire","ファイア"],["ice","アイス"],["cat","ねこみみ"],["crown","クラウン"],["star","スター"],["heart","ハート"]];
 const EMOJIS=REACTION_ICONS.map(x=>x[0]);
-const MSG_EMOJIS=["😀","😁","😂","🤣","😊","😍","😘","😎","🤔","😴","😭","😱","🥺","😡","🥳","🤯","😇","🙃","😉","😋","🤤","😪","🤗","🫡","👍","👎","👏","🙏","💪","🔥","✨","⭐","❤️","💙","💜","🖤","💯","🎉","🎂","🍰","🍜","🍣","🍺","☕","🎵","🎮","🐱","🐶","🦊","🌸","🌙","☀️","🌧️","❄️","⚡","💤","👀","💀","🤡","👻","🎃","🚀","💎","🏆","📌","✅","❌","❓","❗","💬","📢","🔔","🎁","🌈","🍀","🐾","🎤","🎧","📷","💻","📱"];
+const EMOJI_CATS=[["顔",0x1F600,0x1F64F],["ジェスチャー・体",0x1F440,0x1F4AA],
+["人",0x1F466,0x1F487],["動物・自然",0x1F400,0x1F43F],["食べ物",0x1F34F,0x1F37F],
+["アクティビティ",0x1F3A0,0x1F3FF],["旅行・場所",0x1F680,0x1F6FF],["物",0x1F4A0,0x1F4FF],
+["記号",0x2600,0x27BF],["旗・その他",0x1F300,0x1F320]].map(([name,a,b])=>{
+ const list=[];for(let cp=a;cp<=b;cp++){try{list.push(String.fromCodePoint(cp))}catch(e){}}
+ return [name,list]});
+EMOJI_CATS.push(["ハート・定番",["❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","💕","💞","💓","💗","💖","💘","💝","🔥","✨","⭐","🌟","💯","🎉","🎊","👍","👎","👏","🙏","💪","🫡","🥺","😭","🤣","🥳","🤯","💀","👻","🎃","🚀","💎","🏆","📌","✅","❌","❓","❗","💬","📢","🔔","🎁","🌈","🍀","🐾","🎤","🎧","📷","💻","📱","🇯🇵","🏳️‍🌈"]]);
+const MSG_EMOJIS=EMOJI_CATS.flatMap(c=>c[1]);const _OLD_MSG_EMOJIS=["😀","😁","😂","🤣","😊","😍","😘","😎","🤔","😴","😭","😱","🥺","😡","🥳","🤯","😇","🙃","😉","😋","🤤","😪","🤗","🫡","👍","👎","👏","🙏","💪","🔥","✨","⭐","❤️","💙","💜","🖤","💯","🎉","🎂","🍰","🍜","🍣","🍺","☕","🎵","🎮","🐱","🐶","🦊","🌸","🌙","☀️","🌧️","❄️","⚡","💤","👀","💀","🤡","👻","🎃","🚀","💎","🏆","📌","✅","❌","❓","❗","💬","📢","🔔","🎁","🌈","🍀","🐾","🎤","🎧","📷","💻","📱"];
 
 function seed(){
  const t=now(), m=6e4;
@@ -1596,7 +1603,9 @@ document.addEventListener("click",e=>{
  case "emoji":{const r=t.getBoundingClientRect();
   popoverAt(r.right-424,r.top-496,`<div class="picker-tabs"><span data-action="gif">GIF</span><span data-action="sticker-picker">スタンプ</span><span class="sel">絵文字</span></div><input id="emoji-search" placeholder="絵文字を検索" style="width:100%;background:var(--rail);border:0;border-radius:4px;padding:9px 10px;outline:none;margin-bottom:8px">
    <div class="pop-head">絵文字</div>
-   <div class="emoji-grid msg-emoji-grid">${MSG_EMOJIS.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>
+   <div class="emoji-scroll">${EMOJI_CATS.map(([name,list])=>`
+     <div class="pop-head">${name}</div>
+     <div class="emoji-grid msg-emoji-grid">${list.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>`).join("")}</div>
    <div class="pop-head">オリジナルアイコン</div>
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
    ${(()=>{const all=state.servers.flatMap(sv=>(sv.emojis||[]).map(e=>({...e,server:sv.name})));
