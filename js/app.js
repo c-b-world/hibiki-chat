@@ -426,6 +426,12 @@ function linkEmbed(text){const lm=String(text||"").match(/https?:\/\/([^\s/]+)([
   <a class="e-title" href="${esc(lm[0])}" target="_blank" rel="noopener">${esc(decodeURIComponent(lm[2]||"/"))}</a>
   ${isImg?`<img src="${esc(lm[0])}" style="max-width:400px;border-radius:8px;margin-top:8px" loading="lazy">`:""}
   <div style="color:var(--muted);font-size:13px">リンクプレビュー</div></div>`}
+function canModerate(){const sv=server();if(!sv)return false;
+ if(me()?.admin||sv.owner===myId())return true;
+ const myRoles=(sv.memberRoles||{})[myId()]||[];
+ return (sv.roles||[]).some(r=>myRoles.includes(r.id)&&
+  (["管理人","モデレーター","ひびきっち","管理者"].includes(r.name)||
+   (r.perms&&(r.perms["メッセージの管理"]||r.perms["管理者"]))))}
 function msgHTML(m,prev,list){
  if(m.system)return `<div class="system-msg">${icon("bolt",18)}<span>${md(m.text)}</span><span class="msg-time">${fmtTime(m.time)}</span></div>`;
  const u=state.users[m.author]||{name:"不明",emoji:"?",color:"#555",status:"offline"};
@@ -458,8 +464,8 @@ function msgHTML(m,prev,list){
   <button data-action="open-thread" data-id="${m.id}" title="スレッド">${icon("thread",18)}</button>
   <button data-action="forward" data-id="${m.id}" title="転送">${icon("forward",18)}</button>
   <button data-action="speak" data-id="${m.id}" title="読み上げ">${icon("volume",18)}</button>
-  ${m.author===myId()?`<button data-action="edit-msg" data-id="${m.id}" title="編集">${icon("edit",18)}</button>
-  <button data-action="delete-msg" data-id="${m.id}" title="削除">${icon("trash",18)}</button>`:""}
+  ${m.author===myId()?`<button data-action="edit-msg" data-id="${m.id}" title="編集">${icon("edit",18)}</button>`:""}
+  ${(m.author===myId()||canModerate())?`<button data-action="delete-msg" data-id="${m.id}" title="削除（Ctrl長押しで確認なし）">${icon("trash",18)}</button>`:""}
  </div></div>`}
 function pollHTML(m){const total=m.poll.options.reduce((a,o)=>a+o.votes.length,0);
  return `<div class="poll-card"><div class="poll-q"> ${esc(m.poll.q)}</div>
@@ -1715,7 +1721,7 @@ document.addEventListener("click",e=>{
   if(isOnline())api("/api/messages/"+id,"PATCH",{pinned:m.pinned}).catch(()=>{});
   toast(m.pinned?"ピン留めしました":"ピン留めを解除しました");break}
  case "edit-msg":ui.editing=id;renderMain();$("#edit-box")?.focus();break;
- case "delete-msg":{if(!confirm("このメッセージを削除しますか？"))break;
+ case "delete-msg":{if(!e.ctrlKey&&!confirm("このメッセージを削除しますか？（Ctrlを押しながらだと確認なし）"))break;
   if(state.view==="dm")state.dms[state.activeDM]=state.dms[state.activeDM].filter(x=>x.id!==id);
   else state.messages[state.activeChannel]=state.messages[state.activeChannel].filter(x=>x.id!==id);
   save();renderMain();

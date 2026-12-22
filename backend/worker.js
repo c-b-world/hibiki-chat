@@ -686,7 +686,24 @@ export default {
         return json({ message: msgRow(row) });
       }
       if (req.method === "DELETE") {
-        if (m.author_id !== me.id && !me.is_admin) return err("自分のメッセージのみ削除できます", 403);
+        let canDelete = m.author_id === me.id || me.is_admin;
+        if (!canDelete && !m.channel_id.startsWith("dm:")) {
+          const ch = await env.DB.prepare("SELECT server_id FROM channels WHERE id=?").bind(m.channel_id).first();
+          if (ch) {
+            const sv = await env.DB.prepare("SELECT owner_id, extras FROM servers WHERE id=?").bind(ch.server_id).first();
+            const mem = await env.DB.prepare("SELECT role FROM members WHERE server_id=? AND user_id=?")
+              .bind(ch.server_id, me.id).first();
+            if (sv && (sv.owner_id === me.id || (mem && mem.role === "admin"))) canDelete = true;
+            if (!canDelete && sv) {
+              const extras = JSON.parse(sv.extras || "{}");
+              const myRoles = (extras.memberRoles || {})[me.id] || [];
+              canDelete = (extras.roles || []).some((r) => myRoles.includes(r.id) &&
+                (["管理人", "モデレーター", "ひびきっち", "管理者"].includes(r.name) ||
+                 (r.perms && (r.perms["メッセージの管理"] || r.perms["管理者"]))));
+            }
+          }
+        }
+        if (!canDelete) return err("削除権限がありません（管理人・モデレーター・ひびきっちのみ他人のメッセージを削除できます）", 403);
         await env.DB.prepare("DELETE FROM messages WHERE id=?").bind(m.id).run();
         await broadcast(env, { type: "message-delete", channelId: m.channel_id, messageId: m.id });
         return json({ ok: true });
