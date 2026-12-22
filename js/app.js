@@ -216,7 +216,7 @@ function syncServerExtras(){
  clearTimeout(extrasTimer);
  extrasTimer=setTimeout(()=>{api("/api/servers/"+sv.id,"PATCH",{extras,boost:sv.boost}).catch(()=>{})},600);
 }
-const save=()=>{try{localStorage.setItem("hibiki-v1",JSON.stringify(state))}catch(e){toast("保存容量がいっぱいです。大きな背景画像を外してください")}
+const save=()=>{try{saveLayout()}catch(e){} try{localStorage.setItem("hibiki-v1",JSON.stringify(state))}catch(e){toast("保存容量がいっぱいです。大きな背景画像を外してください")}
  try{syncServerExtras()}catch(e){}};
 const myId=()=>state.myId||"me";
 const me=()=>state.users[myId()];
@@ -398,7 +398,7 @@ function renderSidebar(){
  ${s.bannerImg?`<div class="server-banner" style="background-image:url(${s.bannerImg})">
   <button class="server-head" data-action="server-menu"><span>${esc(s.name)}</span><span class="chev">${icon("chevD",16)}</span></button>
  </div>`:`<button class="server-head plain" data-action="server-menu"><span>${esc(s.name)}</span><span class="chev">${icon("chevD",16)}</span></button>`}
- <div class="boost-bar" data-action="boost" title="クリックでブースト（10コイン）"><span class="boost-label">${icon("bolt",15)} ブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0}</span>
+ <div class="boost-bar" data-action="boost" title="クリックでブースト（250コイン）"><span class="boost-label">${icon("bolt",15)} ブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0}</span>
   <div class="boost-track"><div class="boost-fill" style="width:${Math.min(100,(s.boost||0)*9)}%"></div></div></div>
  <div class="channels">
  ${s.categories.map(cat=>`
@@ -1656,7 +1656,7 @@ document.addEventListener("click",e=>{
   m.poll.options.forEach(o=>o.votes=o.votes.filter(v=>v!==myId()));
   m.poll.options[+t.dataset.idx].votes.push(myId());save();renderMain();popSound();
   if(isOnline())api("/api/messages/"+id+"/vote","POST",{idx:+t.dataset.idx}).catch(()=>{});break}
- case "boost":(async()=>{if(!(await spendCoins(10,"boost")))return;
+ case "boost":(async()=>{if(!(await spendCoins(250,"boost")))return;
    s.boost=(s.boost||0)+1;
    {const first=allChannels(s).find(x=>x.type==="text");
     if(first&&!isOnline()){(state.messages[first.id]=state.messages[first.id]||[]).push(
@@ -2291,10 +2291,29 @@ async function api(path,method="GET",body){
  if(!res.ok){const e=new Error(data.error||("HTTP "+res.status));e.status=res.status;throw e}
  return data;
 }
+function saveLayout(){try{const layout={serverOrder:state.serverOrder||state.servers.map(x=>x.id),
+  channels:{},boosts:{}};
+  state.servers.forEach(sv=>{layout.channels[sv.id]=sv.categories.map(c=>[c.name,c.channels.map(x=>x.id)]);
+    layout.boosts[sv.id]=sv.boost||0});
+  localStorage.setItem("hibiki-layout",JSON.stringify(layout))}catch(e){}}
 function applyBootstrap(data,selectServerId){
  const prevView=state.view,prevServer=state.activeServer,prevChannel=state.activeChannel;
  state.online=true;state.myId=data.me.id;state.coins=data.me.coins||0;extrasHash="";
  state.users=data.users;state.servers=data.servers;
+ try{const layout=JSON.parse(localStorage.getItem("hibiki-layout")||"{}");
+  if(layout.serverOrder)state.serverOrder=layout.serverOrder;
+  state.servers.forEach(sv=>{
+    if(layout.boosts&&layout.boosts[sv.id]!=null)sv.boost=Math.max(sv.boost||0,layout.boosts[sv.id]);
+    const saved=(layout.channels||{})[sv.id];
+    if(saved){const byId={};sv.categories.forEach(c=>c.channels.forEach(ch=>byId[ch.id]=ch));
+      const used=new Set();const cats=[];
+      saved.forEach(([name,ids])=>{const chans=ids.map(id=>byId[id]).filter(Boolean);
+        chans.forEach(ch=>used.add(ch.id));
+        if(chans.length)cats.push({id:"cat-"+name,name,channels:chans})});
+      sv.categories.forEach(c=>{const rest=c.channels.filter(ch=>!used.has(ch.id));
+        if(rest.length){const ex=cats.find(x=>x.name===c.name);
+          if(ex)ex.channels.push(...rest);else cats.push({id:c.id,name:c.name,channels:rest})}});
+      if(cats.length)sv.categories=cats}})}catch(e){}
  if(state.serverOrder)data.servers.sort((a,b)=>{const ia=state.serverOrder.indexOf(a.id),ib=state.serverOrder.indexOf(b.id);return (ia<0?999:ia)-(ib<0?999:ib)});state.messages=data.messages;state.dms=data.dms;
  // preserve local-only server extras defaults
  state.servers.forEach(sv=>{const seen=new Set();
