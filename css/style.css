@@ -523,3 +523,9 @@ body.theme-light .popover{background:#fff}
 .dm-item>span{display:flex;flex-direction:column;justify-content:center;min-height:32px}
 
 .md-h1,.md-h2,.md-h3,.md-sub{margin:0}
+.msg-head{min-height:40px;align-items:center}
+.user-panel{position:fixed;left:0;bottom:0;width:312px;z-index:60;border-top:1px solid rgba(0,0,0,.3)}
+.voice-conn{position:fixed;left:0;bottom:52px;width:312px;z-index:60}
+#rail{padding-bottom:60px}
+.sidebar{padding-bottom:52px}
+@media(max-width:900px){.user-panel,.voice-conn{width:100%}}
