@@ -619,3 +619,8 @@ input[type=file]::file-selector-button{background:#4e5058;color:#fff;border:0;bo
 .forum-tools{display:flex;gap:8px;align-items:center;padding:14px 20px 0;flex-wrap:wrap}
 .tag-chip{background:var(--side);border-radius:16px;padding:6px 14px;font-size:14px;color:var(--muted)}
 .tag-chip.sel{background:var(--accent);color:#fff}
+
+.name-font-round{font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c",sans-serif;font-weight:700}
+.name-font-serif{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700}
+.name-font-mono{font-family:ui-monospace,Menlo,monospace}
+.name-font-pop{font-family:"Hiragino Maru Gothic ProN",sans-serif;font-weight:800;letter-spacing:.02em}

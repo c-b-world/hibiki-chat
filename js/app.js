@@ -249,7 +249,9 @@ function toast(msg){const d=document.createElement("div");d.className="toast";d.
 /* ---------- 部品 ---------- */
 function gradStyle(u){if(!u.grad)return"";return `background-image:linear-gradient(90deg,${u.grad[0]},${u.grad[1]},${u.grad[0]})`}
 function nameHTML(u,cls=""){const g=u.grad&&u.grad[0]!==u.grad[1];
- return `<span class="${cls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""} ${u.glow?"name-glow":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(u.name)}</span>${(u.badges||[]).map(b=>`<span class="badge" title="バッジ">${icon(ICONS[b]?b:"star",13)}</span>`).join("")}
+ const disp=(u.id===myId()&&state.serverNick&&server()&&state.serverNick[server().id])||u.name;
+ const fontCls=u.nameFont?"name-font-"+u.nameFont:"";
+ return `<span class="${cls} ${fontCls} ${g?"grad-name":""} ${g&&u.gradAnim?"grad-anim":""} ${u.glow?"name-glow":""}" ${g?`style="${gradStyle(u)}"`:""}>${esc(disp)}</span>${(u.badges||[]).map(b=>`<span class="badge" title="バッジ">${icon(ICONS[b]?b:"star",13)}</span>`).join("")}
    ${u.admin?`<span class="premium-badge" title="最高権限">${icon("crown",11)} ひびきっち</span>`:""}${u.id===myId()&&state.premium?`<span class="premium-badge">${icon("gem",11)} Premium</span>`:""}`}
 function avatarHTML(u,size=40,presence=true){
  const decoIcon={sakura:"flower",galaxy:"sparkles",fire:"flame",ice:"snow",cat:"cat",crown:"crown",star:"star",heart:"heart"}[u.frame];
@@ -974,6 +976,10 @@ function settingsModal(tab){
  </div><div class="hint" style="margin-top:8px">画像：<input type="file" id="pf-banner-img" accept="image/*"></div></div>
  <div class="switch-row"><div class="sl">アニメーションアバター<small>Premium特典（無料）</small></div>
    <button class="switch ${u.animatedAvatar?"on":""}" data-action="toggle-animated-avatar"></button></div>
+ <div class="field"><label>表示名フォント（Premium・無料）</label><div class="preset-grid">
+   ${[["","標準"],["round","丸ゴシック"],["serif","明朝"],["mono","等幅"],["pop","ポップ"]]
+     .map(([v,l])=>`<button class="preset ${(u.nameFont||"")===v?"sel":""}" data-action="set-name-font" data-id="${v}" style="background:#4e5058">${l}</button>`).join("")}
+  </div></div>
   <div class="row2"><div class="field"><label>プロフィールテーマ色1</label>
    <input type="color" id="pf-theme1" value="${u.theme1||"#5865f2"}"></div>
   <div class="field"><label>プロフィールテーマ色2</label>
@@ -1192,6 +1198,7 @@ document.addEventListener("click",e=>{
    <button data-action="add-category"> カテゴリを作成</button>
    <button data-action="add-channel" data-id="${s.categories[0].id}"># チャンネルを作成</button>
    <button data-action="server-guide"> サーバーガイド</button>
+   <button data-action="server-nick"> サーバープロフィール（ニックネーム）</button>
    <button class="danger" data-action="delete-server"> サーバーを削除</button>`);break}
  case "invite":navigator.clipboard?.writeText(s.invite);toast("招待コード「"+s.invite+"」をコピーしました");closePopover();break;
  case "server-settings":closePopover();serverSettingsModal();break;
@@ -1272,8 +1279,9 @@ document.addEventListener("click",e=>{
    <div class="emoji-grid msg-emoji-grid">${MSG_EMOJIS.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>
    <div class="pop-head">オリジナルアイコン</div>
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
-   ${(server()?.emojis||[]).length?`<div class="pop-head">カスタムアイコン</div><div class="emoji-grid">
-    ${server().emojis.map(e=>`<button data-action="insert-emoji" data-id=":${e.name}: " title=":${e.name}:">${esc(e.emoji)}</button>`).join("")}</div>`:""}`,"emoji-pop");break}
+   ${(()=>{const all=state.servers.flatMap(sv=>(sv.emojis||[]).map(e=>({...e,server:sv.name})));
+     return all.length?`<div class="pop-head">カスタム絵文字（全サーバー）</div><div class="emoji-grid">
+      ${all.map(e=>`<button data-action="insert-emoji" data-id=":${e.name}: " title=":${e.name}:（${esc(e.server)}）">${esc(e.emoji)}</button>`).join("")}</div>`:""})()}`,"emoji-pop");break}
  case "insert-emoji":{const ta=$("#composer");if(ta){ta.value+=id;ta.focus()}break}
  case "react-picker":{const r=t.getBoundingClientRect();
   popoverAt(r.right-424,r.bottom+4,`<div class="pop-head">リアクション</div><div class="emoji-grid">
@@ -1559,6 +1567,20 @@ document.addEventListener("click",e=>{
  case "focus-composer":$("#composer")?.focus();break;
  case "go-apps":state.view="apps";save();render();break;
  case "forum-tag":ui.forumTag=id;renderMain();break;
+ case "server-nick":{closePopover();state.serverNick=state.serverNick||{};
+   const cur=state.serverNick[s.id]||"";
+   openModal(modalShell("サーバープロフィール",`
+    <div class="field"><label>このサーバーでのニックネーム</label>
+     <input type="text" id="server-nick-input" value="${esc(cur)}" placeholder="${esc(me().name)}" maxlength="32">
+     <div class="hint">このサーバー内だけ表示名が変わります（Premium・無料）</div></div>`,
+    `<button class="btn ghost" data-action="close-modal">キャンセル</button>
+     <button class="btn" data-action="server-nick-save">保存</button>`));
+   $("#server-nick-input")?.focus();break}
+ case "server-nick-save":{state.serverNick=state.serverNick||{};
+   const v=$("#server-nick-input").value.trim();
+   if(v)state.serverNick[s.id]=v;else delete state.serverNick[s.id];
+   save();closeModal();render();toast("サーバープロフィールを保存しました");break}
+ case "set-name-font":me().nameFont=id;save();render();syncProfile();settingsModal("profile");break;
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
