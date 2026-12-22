@@ -598,3 +598,4 @@ body.theme-light .popover{background:#fff}
 .composer{display:flex;align-items:flex-end;gap:4px;background:var(--input);border-radius:10px;padding:4px 8px}
 .composer textarea{flex:1;min-height:44px;max-height:180px;line-height:1.5;font-size:16px;padding:10px 6px;font-family:system-ui,sans-serif;letter-spacing:normal;white-space:pre-wrap;word-break:break-word}
 .comp-btn{flex:none;width:40px;height:44px;display:grid;place-items:center}
+.composer textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0}
