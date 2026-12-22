@@ -521,3 +521,5 @@ body.theme-light .popover{background:#fff}
 .mname{display:flex;align-items:center;gap:4px;line-height:1.2}
 .dm-item{align-items:center}
 .dm-item>span{display:flex;flex-direction:column;justify-content:center;min-height:32px}
+
+.md-h1,.md-h2,.md-h3,.md-sub{margin:0}
