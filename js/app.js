@@ -2233,7 +2233,7 @@ async function api(path,method="GET",body){
    "Content-Type":"application/json",...(authToken?{Authorization:"Bearer "+authToken}:{})},
   body:body!==undefined?JSON.stringify(body):undefined});
  const data=await res.json().catch(()=>({}));
- if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
+ if(!res.ok){const e=new Error(data.error||("HTTP "+res.status));e.status=res.status;throw e}
  return data;
 }
 function applyBootstrap(data,selectServerId){
@@ -2526,7 +2526,10 @@ function startSpeakingMeter(){
 /* ---------- 起動 ---------- */
 render();
 if(authToken){
- bootstrapOnline().catch(()=>{authToken="";localStorage.removeItem("hibiki-token");authModal("login")});
+ (async()=>{for(let i=0;i<3;i++){try{await bootstrapOnline();return}
+   catch(e){if(e.status===401){authToken="";localStorage.removeItem("hibiki-token");authModal("login");return}
+     await new Promise(r=>setTimeout(r,1500*(i+1)))}}
+  toast("サーバーに接続できませんでした。ログイン状態は保持しています")})();
 }else if(!sessionStorage.getItem("hibiki-demo")){
  authModal("register");
 }else if(!localStorage.getItem("hibiki-welcomed-v2")){

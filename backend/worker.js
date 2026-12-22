@@ -248,7 +248,7 @@ export default {
       const official = await env.DB.prepare("SELECT id FROM servers WHERE invite='hibiki'").first();
       if (official) await env.DB.prepare("INSERT OR IGNORE INTO members(server_id,user_id,role) VALUES(?,?,?)")
         .bind(official.id, id, "member").run();
-      const token = await sign(env, { sub: id, exp: now() + 30 * 864e5 });
+      const token = await sign(env, { sub: id, exp: now() + 365 * 864e5 });
       return json({ token, user: publicUser(await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first()) });
     }
     if (path === "/api/login" && req.method === "POST") {
@@ -257,7 +257,7 @@ export default {
       if (!u || (await hashPass(String(body.password || ""), u.salt)) !== u.pass_hash) {
         return err("ユーザー名かパスワードが違います", 401);
       }
-      const token = await sign(env, { sub: u.id, exp: now() + 30 * 864e5 });
+      const token = await sign(env, { sub: u.id, exp: now() + 365 * 864e5 });
       return json({ token, user: publicUser(u) });
     }
 
@@ -288,7 +288,7 @@ export default {
         await env.DB.prepare("UPDATE users SET is_admin=1 WHERE id=?").bind(user.id).run();
         user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(user.id).first();
       }
-      const token = await sign(env, { sub: user.id, exp: now() + 30 * 864e5 });
+      const token = await sign(env, { sub: user.id, exp: now() + 365 * 864e5 });
       return json({ token, user: publicUser(user) });
     }
     const whMatch = path.match(/^\/api\/webhooks\/([\w-]+)\/([\w-]+)$/);
