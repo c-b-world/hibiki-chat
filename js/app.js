@@ -567,7 +567,7 @@ function modalShell(title,body,foot=""){
  <div class="modal-body">${body}</div>${foot?`<div class="modal-foot">${foot}</div>`:""}`}
 function popoverAt(x,y,html,cls=""){
  const r=$("#popover-root");
- r.innerHTML=`<div class="popover ${cls}" style="left:${Math.min(x,innerWidth-360)}px;top:${Math.min(y,innerHeight-420)}px">${html}</div>`}
+ r.innerHTML=`<div class="popover ${cls}" style="left:${Math.max(8,Math.min(x,innerWidth-360))}px;top:${Math.max(8,Math.min(y,innerHeight-420))}px">${html}</div>`}
 function profileCard(u){
  const s=server();
  const roles=s?(s.roles||[]).filter(r=>(s.memberRoles[u.id]||[]).includes(r.id)):[];
@@ -1511,9 +1511,32 @@ function authModal(tab="login"){
   <div id="auth-error" style="color:var(--red);font-size:13px;min-height:18px"></div>
   <button class="btn" data-action="auth-submit" data-id="${tab}" style="width:100%;padding:12px">
    ${tab==="login"?"ログイン":"登録してはじめる"}</button>
-  <button class="btn ghost" data-action="auth-demo" style="width:100%;margin-top:8px">デモモードで触る（ローカル保存）</button>
+  <div style="display:flex;align-items:center;gap:10px;margin:16px 0 12px;color:var(--faint);font-size:12px">
+   <span style="flex:1;height:1px;background:var(--border)"></span>または<span style="flex:1;height:1px;background:var(--border)"></span></div>
+  <div id="google-btn" style="display:flex;justify-content:center;min-height:44px"></div>
+  <button class="btn ghost" data-action="auth-demo" style="width:100%;margin-top:10px">デモモードで触る（ローカル保存）</button>
  </div>`);
  $("#auth-user")?.focus();
+ initGoogleButton();
+}
+const GOOGLE_CLIENT_ID="150025359170-gffe91eob3k36ugcqa49u2nj0obckinf.apps.googleusercontent.com";
+function initGoogleButton(tries=0){
+ const el=$("#google-btn");if(!el)return;
+ if(!window.google?.accounts?.id){
+   if(tries<20)setTimeout(()=>initGoogleButton(tries+1),300);
+   else el.innerHTML='<span style="color:var(--muted);font-size:13px">Googleログインを読み込めませんでした</span>';
+   return}
+ google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:async resp=>{
+   try{
+     const data=await api("/api/auth/google","POST",{idToken:resp.credential});
+     authToken=data.token;localStorage.setItem("hibiki-token",authToken);
+     sessionStorage.removeItem("hibiki-demo");
+     closeModal();await bootstrapOnline();
+     confetti();toast("Googleアカウントでログインしました");
+   }catch(e){const errEl=$("#auth-error");if(errEl)errEl.textContent=e.message;else toast(e.message)}
+ }});
+ google.accounts.id.renderButton(el,{theme:"filled_blue",size:"large",shape:"pill",
+   text:"continue_with",locale:"ja",width:300});
 }
 async function authSubmit(tab){
  const username=$("#auth-user").value.trim(),password=$("#auth-pass").value;

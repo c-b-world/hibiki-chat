@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL,
-  pass_hash TEXT NOT NULL, salt TEXT NOT NULL, profile TEXT DEFAULT '{}', created_at INTEGER);
+  pass_hash TEXT NOT NULL, salt TEXT NOT NULL, profile TEXT DEFAULT '{}', created_at INTEGER,
+  google_sub TEXT UNIQUE);
 CREATE TABLE IF NOT EXISTS servers(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, icon TEXT, grad TEXT, banner TEXT,
   banner_img TEXT, icon_img TEXT, owner_id TEXT, invite TEXT UNIQUE,

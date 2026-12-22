@@ -1,6 +1,9 @@
 // Hibiki backend — Cloudflare Workers + D1 + Durable Objects
 // Auth / servers / channels / messages / realtime broadcast / WebRTC voice signaling
 const enc = new TextEncoder();
+// Public OAuth client ID (same Google Cloud project as Backrooms Wiki;
+// authorized origin https://c-b-world.github.io covers this site).
+const GOOGLE_CLIENT_ID = "150025359170-gffe91eob3k36ugcqa49u2nj0obckinf.apps.googleusercontent.com";
 const uid = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 const now = () => Date.now();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -40,6 +43,43 @@ async function verify(env, token) {
   const payload = JSON.parse(new TextDecoder().decode(b64uDec(body)));
   if (payload.exp < now()) return null;
   return payload;
+}
+
+let jwksCache = { keys: null, expires: 0 };
+async function verifyGoogleIdToken(idToken) {
+  if (typeof idToken !== "string" || idToken.length > 8192) throw new Error("IDトークンが不正です");
+  const parts = idToken.split(".");
+  if (parts.length !== 3) throw new Error("IDトークンが不正です");
+  let header, payload;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64uDec(parts[0])));
+    payload = JSON.parse(new TextDecoder().decode(b64uDec(parts[1])));
+  } catch { throw new Error("IDトークンが不正です"); }
+  if (header.alg !== "RS256" || !header.kid) throw new Error("IDトークンが不正です");
+  if (!jwksCache.keys || Date.now() > jwksCache.expires) {
+    const res = await fetch("https://www.googleapis.com/oauth2/v3/certs");
+    if (!res.ok) throw new Error("Googleの公開鍵を取得できませんでした");
+    jwksCache = { keys: (await res.json()).keys || [], expires: Date.now() + 3600_000 };
+  }
+  const jwk = jwksCache.keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error("IDトークンの署名鍵が見つかりません");
+  const key = await crypto.subtle.importKey("jwk", jwk,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64uDec(parts[2]),
+    enc.encode(parts[0] + "." + parts[1]));
+  if (!ok) throw new Error("IDトークンの署名が不正です");
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (payload.aud !== GOOGLE_CLIENT_ID) throw new Error("IDトークンの宛先が不正です");
+  if (payload.iss !== "https://accounts.google.com" && payload.iss !== "accounts.google.com")
+    throw new Error("IDトークンの発行者が不正です");
+  if (!payload.exp || payload.exp <= nowSec) throw new Error("IDトークンの期限が切れています");
+  if (!payload.sub || !payload.email) throw new Error("IDトークンに必要な情報がありません");
+  if (payload.email_verified !== true && payload.email_verified !== "true")
+    throw new Error("メールアドレスが確認済みのGoogleアカウントでログインしてください");
+  return { sub: String(payload.sub), email: String(payload.email),
+    name: String(payload.name || "").slice(0, 32),
+    avatar: typeof payload.picture === "string" && payload.picture.startsWith("https://")
+      ? payload.picture.slice(0, 500) : "" };
 }
 async function authUser(req, env) {
   const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
@@ -203,6 +243,32 @@ export default {
       return json({ token, user: publicUser(u) });
     }
 
+
+    if (path === "/api/auth/google" && req.method === "POST") {
+      let profile;
+      try { profile = await verifyGoogleIdToken(body.idToken); }
+      catch (e) { return err(e.message, 401); }
+      let user = await env.DB.prepare("SELECT * FROM users WHERE google_sub=?").bind(profile.sub).first();
+      if (!user) {
+        const base = (profile.email.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "_")
+          .replace(/^_+|_+$/g, "").slice(0, 20) || "user");
+        let username = base.length >= 3 ? base : base + "_hibiki";
+        for (let i = 1; await env.DB.prepare("SELECT id FROM users WHERE username=?").bind(username).first(); i++) {
+          username = base.slice(0, 18) + "_" + i;
+        }
+        const id = uid();
+        await env.DB.prepare(
+          "INSERT INTO users(id,username,display_name,pass_hash,salt,profile,created_at,google_sub) VALUES(?,?,?,?,?,?,?,?)"
+        ).bind(id, username, profile.name || username, "-", "-",
+          JSON.stringify({ avatar: profile.avatar }), now(), profile.sub).run();
+        const official = await env.DB.prepare("SELECT id FROM servers WHERE invite='hibiki'").first();
+        if (official) await env.DB.prepare("INSERT OR IGNORE INTO members(server_id,user_id,role) VALUES(?,?,?)")
+          .bind(official.id, id, "member").run();
+        user = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
+      }
+      const token = await sign(env, { sub: user.id, exp: now() + 30 * 864e5 });
+      return json({ token, user: publicUser(user) });
+    }
     const me = await authUser(req, env);
     if (!me) return err("ログインが必要です", 401);
 
