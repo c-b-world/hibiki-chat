@@ -2201,11 +2201,18 @@ document.addEventListener("dragstart",e=>{
  const cat=e.target.closest("[data-action='toggle-cat']");if(cat)dragCatId=cat.dataset.id;
  const role=e.target.closest("[data-role-row]");if(role)dragRoleId=role.dataset.roleRow});
 document.addEventListener("dragover",e=>{
+ const dropTarget=e.target.closest("[data-action='open-server'],[data-action='open-channel'],[data-action='toggle-cat'],[data-role-row]");
+ if(dropTarget&&(dragServerId||dragChannelId||dragCatId||dragRoleId)){e.preventDefault();
+   $$(".drop-before,.drop-after").forEach(x=>x.classList.remove("drop-before","drop-after"));
+   const r=dropTarget.getBoundingClientRect();
+   dropTarget.classList.add(e.clientY<r.top+r.height/2?"drop-before":"drop-after")};
  if(dragRoleId&&e.target.closest("[data-role-row]")){e.preventDefault();return}
  if(dragChannelId&&e.target.closest("[data-action='open-channel']")){e.preventDefault();return}
  const item=e.target.closest(".rail-item");if(!item||!dragServerId)return;e.preventDefault();
  $$(".rail-item").forEach(x=>x.classList.remove("drag-over"));item.classList.add("drag-over")});
+document.addEventListener("dragend",()=>{$$(".drop-before,.drop-after,.drag-over").forEach(x=>x.classList.remove("drop-before","drop-after","drag-over"))});
 document.addEventListener("drop",e=>{
+ $$(".drop-before,.drop-after").forEach(x=>x.classList.remove("drop-before","drop-after"));
  if(dragRoleId){const target=e.target.closest("[data-role-row]");const sv=server();
    if(target&&sv&&target.dataset.roleRow!==dragRoleId){e.preventDefault();
      const from=(sv.roles||[]).findIndex(x=>x.id===dragRoleId);
