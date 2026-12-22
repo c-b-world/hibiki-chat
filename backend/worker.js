@@ -106,7 +106,7 @@ function publicUser(u) {
   try { profile = JSON.parse(u.profile || "{}"); } catch {}
   return {
     id: u.id, name: u.display_name, username: u.username,
-    emoji: "", avatar: profile.avatar || "", color: profile.color || "#5865f2",
+    emoji: "", avatar: profile.avatar || ({hibiki_bot:"icons/bot-hibiki.svg",bot_music:"icons/bot-music.svg",bot_mod:"icons/bot-mod.svg",bot_level:"icons/bot-level.svg",bot_weather:"icons/bot-weather.svg"}[u.id] || ""), color: profile.color || "#5865f2",
     frame: profile.frame || "galaxy", grad: profile.grad || ["#00e5ff", "#a855f7"],
     gradAnim: profile.gradAnim !== false, glow: !!profile.glow, badges: profile.badges || [],
     status: "online", statusText: profile.statusText || "", bio: profile.bio || "",

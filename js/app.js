@@ -126,7 +126,7 @@ function seed(){
  kuro:{id:"kuro",name:"クロ",username:"kuro_horror",avatar:"",emoji:"",color:"#2b2d31",frame:"fire",grad:["#ff512f","#dd2476"],gradAnim:false,status:"dnd",statusText:"アナログホラー制作中",bio:"崩された原型を、原型に戻す。",banner:"linear-gradient(135deg,#1a0505,#7a0019)",bot:false},
  mugi:{id:"mugi",name:"むぎ",username:"mugi_game",avatar:"",emoji:"",color:"#23a55a",frame:"cat",grad:["#a8ff3e","#00b36b"],gradAnim:false,status:"online",statusText:"音ゲー修行中",bio:"太鼓とAXIØN",banner:"linear-gradient(135deg,#14532d,#a8ff3e)",bot:false},
  yuki:{id:"yuki",name:"ゆき",username:"yuki_art",avatar:"",emoji:"",color:"#aee9ff",frame:"star",grad:["#ffffff","#7dd3fc"],gradAnim:false,status:"offline",statusText:"",bio:"絵を描く人",banner:"linear-gradient(135deg,#7dd3fc,#e0f2fe)",bot:false},
- hibiki_bot:{id:"hibiki_bot",name:"Hibiki Bot",username:"hibiki",avatar:"",emoji:"",color:"#5865f2",frame:"rainbow",grad:["#5865f2","#00e5ff"],gradAnim:true,status:"online",statusText:"/help でコマンド",bio:"Hibiki公式Bot（このデモではローカル動作）",banner:"linear-gradient(135deg,#5865f2,#00e5ff)",bot:true},
+ hibiki_bot:{id:"hibiki_bot",name:"Hibiki Bot",username:"hibiki",avatar:"icons/bot-hibiki.svg",emoji:"",color:"#5865f2",frame:"rainbow",grad:["#5865f2","#00e5ff"],gradAnim:true,status:"online",statusText:"/help でコマンド",bio:"Hibiki公式Bot（このデモではローカル動作）",banner:"linear-gradient(135deg,#5865f2,#00e5ff)",bot:true},
  };
  const mkCh=(name,type="text",topic="")=>({id:uid(),name,type,topic,unread:0});
  const servers=[
@@ -630,10 +630,10 @@ function questList(){return [
  {id:"boost",name:"ブースター",desc:"サーバーをブーストする",reward:150,goal:1,prog:state.servers.some(x=>(x.boost||0)>7)?1:0},
 ]}
 const BOTS=[
- {id:"bot_music",name:"Music Bot",emoji:"note",desc:"ボイスで音楽再生・キュー管理",color:"#ec4899"},
- {id:"bot_mod",name:"Mod Bot",emoji:"shield",desc:"自動モデレーション・警告・ログ",color:"#23a55a"},
- {id:"bot_level",name:"Level Bot",emoji:"chart",desc:"XP・レベル・ランキング",color:"#f0b232"},
- {id:"bot_weather",name:"防災 Bot",emoji:"bolt",desc:"地震・津波・天気を通知（NEiN連携想定）",color:"#00a8fc"},
+ {id:"bot_music",icon:"icons/bot-music.svg",name:"Music Bot",emoji:"note",desc:"ボイスで音楽再生・キュー管理",color:"#ec4899"},
+ {id:"bot_mod",icon:"icons/bot-mod.svg",name:"Mod Bot",emoji:"shield",desc:"自動モデレーション・警告・ログ",color:"#23a55a"},
+ {id:"bot_level",icon:"icons/bot-level.svg",name:"Level Bot",emoji:"chart",desc:"XP・レベル・ランキング",color:"#f0b232"},
+ {id:"bot_weather",icon:"icons/bot-weather.svg",name:"防災 Bot",emoji:"bolt",desc:"地震・津波・天気を通知（NEiN連携想定）",color:"#00a8fc"},
 ];
 function renderSpecial(el,bgDiv){
  const head=(ic,title)=>`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
@@ -691,7 +691,7 @@ function renderSpecial(el,bgDiv){
  el.innerHTML=bgDiv+head("bot","アプリ / Bot")+`<div class="friends">
  <p style="color:var(--muted);margin-bottom:16px">Botを現在のサーバー「${esc(server()?.name||"")}」に追加できます。</p>
  ${BOTS.map(b=>{const installed=server()&&b.id in (server().memberRoles||{});return `
-  <div class="quest-row"><span class="avatar" style="width:52px;height:52px;background:${b.color};color:#fff">${patternSVG(b.name)}<span class="initial">${icon(b.emoji,27)}</span></span>
+  <div class="quest-row"><img src="${b.icon}" alt="${b.name}" style="width:52px;height:52px;border-radius:50%">
   <div style="flex:1"><b>${b.name}</b> <span class="bot-tag">BOT</span>
    <div style="color:var(--muted);font-size:13px">${b.desc}</div></div>
   <button class="btn ${installed?"gray":""}" data-action="install-bot" data-id="${b.id}">${installed?"追加済み":"サーバーに追加"}</button></div>`}).join("")}
@@ -1754,7 +1754,7 @@ document.addEventListener("click",e=>{
     .then(()=>bootstrapOnline()).then(()=>{confetti();toast(b.name+" を追加しました")})
     .catch(e=>toast(e.message));break}
   if(id in s.memberRoles){toast("すでに追加済みです");break}
-  state.users[id]=state.users[id]||{id,name:b.name,username:id,avatar:"",emoji:b.emoji,color:b.color,
+  state.users[id]={...(state.users[id]||{}),id,name:b.name,username:id,avatar:b.icon,emoji:b.emoji,color:b.color,
    frame:"neon",grad:[b.color,"#00e5ff"],gradAnim:false,status:"online",statusText:b.desc,bio:b.desc,
    banner:`linear-gradient(135deg,${b.color},#111)`,bot:true,badges:[],activity:"",nameplate:"",effect:""};
   s.memberRoles[id]=[];audit(s,`が ${b.name} を追加しました`);
@@ -2244,7 +2244,7 @@ function applyBootstrap(data,selectServerId){
  state.servers.forEach(sv=>{const seen=new Set();
    sv.roles=(sv.roles||[]).filter(r=>r&&!seen.has(r.id)&&seen.add(r.id));
    if(sv.memberRoles)for(const k in sv.memberRoles)sv.memberRoles[k]=[...new Set(sv.memberRoles[k]||[])];
-   sv.emojis=sv.emojis||[];sv.audit=sv.audit||[];sv.events=sv.events||[];
+   if(sv.name==='Hibiki 公式'&&!sv.iconImg)sv.iconImg='icons/hibiki-server.svg';sv.emojis=sv.emojis||[];sv.audit=sv.audit||[];sv.events=sv.events||[];
    sv.invites=sv.invites||[{code:sv.invite,uses:0,max:0}];sv.webhooks=[];sv.automod=sv.automod||[];sv.bans=[]});
  if(selectServerId&&state.servers.some(s=>s.id===selectServerId))state.activeServer=selectServerId;
  else if(!state.servers.some(s=>s.id===prevServer))state.activeServer=state.servers[0]?.id;
