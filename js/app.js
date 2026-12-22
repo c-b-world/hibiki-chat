@@ -1542,7 +1542,9 @@ function slash(text){
 /* ---------- クリック処理 ---------- */
 document.addEventListener("click",e=>{
  const t=e.target.closest("[data-action]");
- if(!e.target.closest(".popover")&&!(t&&["profile","my-profile","server-menu","emoji","react-picker"].includes(t.dataset.action)))closePopover();
+ if(e.target.closest(".popover")&&t&&t.tagName==="BUTTON"&&!["spoiler"].includes(t.dataset.action))
+   setTimeout(closePopover,0);
+ else if(!e.target.closest(".popover")&&!(t&&["profile","my-profile","server-menu","emoji","react-picker"].includes(t.dataset.action)))closePopover();
  if(!t)return;
  const a=t.dataset.action,id=t.dataset.id;
  const s=server(),c=channel();
@@ -2309,7 +2311,7 @@ function applyBootstrap(data,selectServerId){
       const used=new Set();const cats=[];
       saved.forEach(([name,ids])=>{const chans=ids.map(id=>byId[id]).filter(Boolean);
         chans.forEach(ch=>used.add(ch.id));
-        if(chans.length)cats.push({id:"cat-"+name,name,channels:chans})});
+        cats.push({id:"cat-"+name,name,channels:chans})});
       sv.categories.forEach(c=>{const rest=c.channels.filter(ch=>!used.has(ch.id));
         if(rest.length){const ex=cats.find(x=>x.name===c.name);
           if(ex)ex.channels.push(...rest);else cats.push({id:c.id,name:c.name,channels:rest})}});
