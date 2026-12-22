@@ -545,3 +545,4 @@ body.theme-light .popover{background:#fff}
 .msg-author{display:inline-flex;align-items:center}
 .msg .avatar-col{position:absolute;left:16px;top:2px;width:40px;height:40px}
 .msg .avatar-col button{padding:0;display:block}
+.msg-meta{transform:translateY(3px)}
