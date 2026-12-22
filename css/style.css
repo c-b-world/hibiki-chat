@@ -607,3 +607,15 @@ input[type=file]::file-selector-button{background:#4e5058;color:#fff;border:0;bo
  .settings-main{padding:24px 16px 60px}
  .settings-nav{padding:24px 6px}
 }
+
+.server-tag{display:inline-flex;align-items:center;gap:2px;background:rgba(0,0,0,.3);border-radius:4px;padding:0 5px;font-size:11px;font-weight:600;color:#f8a5c2;vertical-align:2px}
+.onboard{display:flex;flex-direction:column;gap:6px;margin-top:16px;max-width:520px}
+.onboard-item{display:flex;align-items:center;gap:10px;background:var(--side);border-radius:8px;padding:12px 14px;text-align:left;font-size:15px}
+.onboard-item:hover{background:var(--hover)}
+.onboard-item.done{opacity:.65}
+.onboard-check{width:22px;height:22px;border-radius:50%;border:2px solid var(--faint);display:grid;place-items:center;color:#fff;flex:none}
+.onboard-item.done .onboard-check{background:var(--green);border-color:var(--green)}
+.system-msg{display:flex;align-items:center;gap:10px;padding:6px 16px;color:#f47fff;font-size:15px}
+.forum-tools{display:flex;gap:8px;align-items:center;padding:14px 20px 0;flex-wrap:wrap}
+.tag-chip{background:var(--side);border-radius:16px;padding:6px 14px;font-size:14px;color:var(--muted)}
+.tag-chip.sel{background:var(--accent);color:#fff}

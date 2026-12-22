@@ -182,6 +182,7 @@ if(!state.users||!state.servers)state=seed();
 })();
 /* v2 migration */
 state.mutedChannels=state.mutedChannels||[];
+(state.servers||[]).forEach((sv,i)=>{if(sv.tag===undefined)sv.tag=i===0?"猫":""});
 state.coins=state.coins??1250; state.inventory=state.inventory||[]; state.quests=state.quests||{};
 state.settings={sound:true,compact:false,fontScale:100,reduceMotion:false,notifMentions:true,noiseSuppression:true,...state.settings};
 Object.values(state.users).forEach(u=>{u.activity=u.activity||"";u.nameplate=u.nameplate||"";u.effect=u.effect||"";u.badges=u.badges||[]});
@@ -354,6 +355,7 @@ function currentMessages(){
  if(state.view==="dm")return state.dms[state.activeDM]||[];
  return state.messages[state.activeChannel]||[]}
 function msgHTML(m,prev,list){
+ if(m.system)return `<div class="system-msg">${icon("bolt",18)}<span>${md(m.text)}</span><span class="msg-time">${fmtTime(m.time)}</span></div>`;
  const u=state.users[m.author]||{name:"不明",emoji:"?",color:"#555",status:"offline"};
  const grouped=prev&&prev.author===m.author&&m.time-prev.time<5*6e4&&!m.replyTo;
  const reply=m.replyTo?list.find(x=>x.id===m.replyTo):null;
@@ -490,7 +492,15 @@ function renderMain(){
   <button class="btn ghost" data-action="clear-search" style="margin-left:auto;padding:2px 8px">クリア</button></div>`:""}
  <div class="messages" id="messages">
   <div class="chan-hero"><div class="big-hash">${chanIcon(c.type)}</div>
-  <h2>${esc(c.name)} へようこそ！</h2><p>${esc(c.topic||"このチャンネルの始まりです。")}</p></div>
+  <h2>${esc(c.name)} へようこそ！</h2><p>${esc(c.topic||"このチャンネルの始まりです。")}</p>
+  <div class="onboard">${[
+    ["フレンドを招待する",Object.keys(s.memberRoles||{}).length>1,"invite"],
+    ["サーバーアイコンを設定する",!!s.iconImg,"server-settings"],
+    ["最初のメッセージを送信する",shown.length>0,"focus-composer"],
+    ["アプリ／Botを追加する",Object.keys(s.memberRoles||{}).some(id=>id.startsWith("bot_")),"go-apps"],
+    ["サーバーをブーストする",(s.boost||0)>0,"boost"],
+   ].map(([label,done,act])=>`<button class="onboard-item ${done?"done":""}" data-action="${act}">
+     <span class="onboard-check">${done?icon("check",14):""}</span>${label}</button>`).join("")}</div></div>
   ${shown.length?shown.map((m,i)=>msgHTML(m,shown[i-1],list)).join("")
          :`<div class="empty">まだメッセージはありません。最初の一言をどうぞ。</div>`}
  </div>
@@ -513,7 +523,7 @@ function renderMembers(){
  <div class="role-head">${esc(role)} — ${members.length}</div>
  ${members.map(id=>{const u=state.users[id];if(!u)return"";return `
   <button class="member ${u.status==="offline"?"offline":""} ${u.nameplate?"nameplate":""}" ${u.nameplate?`style="background:${u.nameplate}"`:""} data-action="profile" data-id="${id}">
-  ${avatarHTML(u,32)}<span style="min-width:0"><div class="mname">${nameHTML(u)} ${s.owner===id?'<span class="crown" title="サーバーオーナー"></span>':""} ${u.bot?'<span class="bot-tag">BOT</span>':""}</div>
+  ${avatarHTML(u,32)}<span style="min-width:0"><div class="mname">${nameHTML(u)}${s.tag?` <span class="server-tag">${icon("cat",11)} ${esc(s.tag)}</span>`:""} ${s.owner===id?'<span class="crown" title="サーバーオーナー"></span>':""} ${u.bot?'<span class="bot-tag">BOT</span>':""}</div>
   ${u.statusText?`<div class="mstatus">${esc(u.statusText)}</div>`:""}</span></button>`}).join("")}`).join("");
 }
 function render(){
@@ -607,14 +617,25 @@ function renderSpecial(el,bgDiv){
  </div>`;
 }
 function renderForum(el,bgDiv,s,c){
- const posts=state.messages[c.id]||[];
+ let posts=[...(state.messages[c.id]||[])];
+ const tags=[...new Set(posts.map(m=>m.tag).filter(Boolean))];
+ if(ui.forumTag)posts=posts.filter(m=>m.tag===ui.forumTag);
+ if(ui.forumSort==="comments")posts.sort((a,b)=>(b.thread||[]).length-(a.thread||[]).length);
+ else posts.sort((a,b)=>b.time-a.time);
  el.innerHTML=bgDiv+`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
  <span class="hash">${icon("forum",22)}</span><h1>${esc(c.name)}</h1><span class="topic">${esc(c.topic||"フォーラム")}</span>
  <div class="head-actions"><button class="btn" data-action="forum-new">＋ 新規投稿</button></div></div>
+ <div class="forum-tools">
+  <button class="tag-chip ${!ui.forumTag?"sel":""}" data-action="forum-tag" data-id="">すべて</button>
+  ${tags.map(tg=>`<button class="tag-chip ${ui.forumTag===tg?"sel":""}" data-action="forum-tag" data-id="${esc(tg)}">${esc(tg)}</button>`).join("")}
+  <select id="forum-sort" style="margin-left:auto;background:var(--side);border:0;border-radius:4px;padding:7px">
+   <option value="new" ${ui.forumSort!=="comments"?"selected":""}>新着順</option>
+   <option value="comments" ${ui.forumSort==="comments"?"selected":""}>コメント順</option></select>
+ </div>
  <div class="forum-grid">
  ${posts.length?posts.map(m=>{const u=state.users[m.author];return `
   <button class="forum-card" data-action="open-thread" data-id="${m.id}">
-  <span class="tag"> ${(m.thread||[]).length} コメント</span>${m.pinned?'<span class="tag"></span>':""}
+  <span class="tag"> ${(m.thread||[]).length} コメント</span>${m.tag?`<span class="tag">${esc(m.tag)}</span>`:""}${m.pinned?'<span class="tag"></span>':""}
   <h3>${esc(m.title||m.text.slice(0,40))}</h3><p>${esc(m.text)}</p>
   <div style="margin-top:12px;display:flex;gap:8px;align-items:center">${avatarHTML(u,24)} ${nameHTML(u)}
    <span style="color:var(--faint);font-size:11px">${fmtTime(m.time)}</span></div></button>`}).join("")
@@ -984,7 +1005,7 @@ function settingsModal(tab){
  <div class="field"><label>クライアントテーマ（Premium・無料）</label><div class="preset-grid">
    ${[["クリムゾン","#f23f43","linear-gradient(160deg,#1a0505,#3a0a12)"],["フォレスト","#23a55a","linear-gradient(160deg,#04150c,#0d2b1a)"],
       ["オーシャン","#00a8fc","linear-gradient(160deg,#02121f,#07304d)"],["サンセット","#ff7a18","linear-gradient(160deg,#1f0d02,#4d2407)"],
-      ["ラベンダー","#a855f7","linear-gradient(160deg,#150826,#2e1065)"],["ミッドナイト","#5865f2",""]]
+      ["ラベンダー","#a855f7","linear-gradient(160deg,#150826,#2e1065)"],["ミッドナイト","#5865f2",""],["ミント","#57f287","linear-gradient(160deg,#04150c,#0d2b1a)"]]
      .map(([n,c,bg])=>`<button class="preset" data-action="client-theme" data-id="${c}" data-bg="${esc(bg)}" style="background:linear-gradient(135deg,${c},#111)">${n}</button>`).join("")}
   </div></div>
   <div class="field"><label>アクセントカラー</label><div style="display:flex;gap:8px;align-items:center">
@@ -1228,7 +1249,11 @@ document.addEventListener("click",e=>{
   m.poll.options[+t.dataset.idx].votes.push(myId());save();renderMain();popSound();
   if(isOnline())api("/api/messages/"+id+"/vote","POST",{idx:+t.dataset.idx}).catch(()=>{});break}
  case "boost":(async()=>{if(!(await spendCoins(10,"boost")))return;
-   s.boost=(s.boost||0)+1;save();renderSidebar();confetti();popSound(880);syncServerExtras();
+   s.boost=(s.boost||0)+1;
+   {const first=allChannels(s).find(x=>x.type==="text");
+    if(first&&!isOnline()){(state.messages[first.id]=state.messages[first.id]||[]).push(
+      {id:uid(),author:myId(),text:`**${me().name}** がサーバーをブーストしました！`,time:Date.now(),reactions:{},system:"boost"})}}
+   save();render();confetti();popSound(880);syncServerExtras();
    toast(`ブーストしました！現在 ${s.boost} ブースト`)})();break;
  case "boost-old":s.boost=(s.boost||0)+1;save();renderSidebar();confetti();popSound(880);
   break;
@@ -1366,7 +1391,8 @@ document.addEventListener("click",e=>{
   if(isOnline())api("/api/messages/"+ui.thread+"/thread","POST",{text}).catch(()=>{});break}
  case "forum-new":openModal(modalShell("フォーラム投稿",`
   <div class="field"><label>タイトル</label><input type="text" id="forum-title" placeholder="トピック名" maxlength="80"></div>
-  <div class="field"><label>本文</label><textarea id="forum-body" placeholder="内容を書こう"></textarea></div>`,
+  <div class="field"><label>本文</label><textarea id="forum-body" placeholder="内容を書こう"></textarea></div>
+  <div class="field"><label>タグ</label><input type="text" id="forum-tag-input" placeholder="例：質問" maxlength="20"></div>`,
   `<button class="btn ghost" data-action="close-modal">キャンセル</button>
    <button class="btn" data-action="forum-post">投稿</button>`));$("#forum-title").focus();break;
  case "forum-post":{const title=$("#forum-title").value.trim(),body=$("#forum-body").value.trim();
@@ -1530,6 +1556,9 @@ document.addEventListener("click",e=>{
  case "join-discover-online":closeModal();
    api("/api/servers/join","POST",{code:id}).then(r=>bootstrapOnline(r.id))
     .then(()=>toast("サーバーに参加しました")).catch(e=>toast(e.message));break;
+ case "focus-composer":$("#composer")?.focus();break;
+ case "go-apps":state.view="apps";save();render();break;
+ case "forum-tag":ui.forumTag=id;renderMain();break;
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1566,6 +1595,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
  const id=e.target.id,u=me(),s=server();
  if(id==="attach-file"&&e.target.files[0])readImage(e.target.files[0],1200,d=>{pushMessage("",myId(),{image:d});maybeReply()});
+ if(id==="forum-sort"){ui.forumSort=e.target.value;renderMain()}
  if(id==="pf-status"){u.status=e.target.value;save();render()}
  if(id==="pf-g1"||id==="pf-g2"){settingsModal("profile")}
  if(id==="pf-avatar")readImage(e.target.files[0],512,d=>{u.avatar=d;save();render();syncProfile();settingsModal("profile")});
