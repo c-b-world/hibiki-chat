@@ -66,6 +66,7 @@ const ICONS={
  sparkles:'<path d="M11 4l1.4 4.6L17 10l-4.6 1.4L11 16l-1.4-4.6L5 10l4.6-1.4z"/><path d="M18.5 14.5l.8 2.7 2.7.8-2.7.8-.8 2.7-.8-2.7-2.7-.8 2.7-.8z"/>',
  gif:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 15v-6M7 12h3M7 9h3M13 15v-6l3 6V9M19 9h-2.5a1.5 1.5 0 1 0 0 3H19v3"/>',
  signal:'<path d="M5 20v-4M10 20V10M15 20V6M20 20V3"/>',
+ hand:'<path d="M8 12V6a1.5 1.5 0 0 1 3 0V5a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v7c0 5-3 8-7 8s-6-2-7.5-6L2 11c-.3-1.5 1.7-2.3 2.7-1L6 12V7a1.5 1.5 0 0 1 2-1.4z"/>',
  gift:'<rect x="4" y="10" width="16" height="4"/><path d="M6 14v7h12v-7M12 10v11M12 10a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 10a3 3 0 1 0-3-3c0 2 3 3 3 3z"/>',
  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -223,9 +224,11 @@ function coinPop(){
  requestAnimationFrame(()=>{el.style.transform="translateY(-34px)";el.style.opacity="0"});
  setTimeout(()=>el.remove(),950);
 }
+function coinLedger(delta,reason){state.coinLedger=state.coinLedger||[];
+ state.coinLedger.unshift({time:Date.now(),delta,reason});state.coinLedger=state.coinLedger.slice(0,100)}
 async function spendCoins(amount,reason){
  if((state.coins||0)<amount){toast(`コインが足りません（あと${amount-(state.coins||0)}枚。1コメント=1コイン）`);return false}
- state.coins-=amount;save();render();
+ state.coins-=amount;coinLedger(-amount,reason);save();render();
  if(isOnline()){
    try{const r=await api("/api/coins/spend","POST",{amount,reason});
      if(typeof r.coins==="number")state.coins=r.coins;save();render()}
@@ -234,7 +237,7 @@ async function spendCoins(amount,reason){
  return true;
 }
 async function earnCoins(amount){
- state.coins=(state.coins||0)+amount;save();render();
+ state.coins=(state.coins||0)+amount;coinLedger(amount,"獲得");save();render();
  if(isOnline()){try{const r=await api("/api/coins/earn","POST",{amount});
    if(typeof r.coins==="number")state.coins=r.coins;save();render()}catch(e){}}
 }
@@ -487,11 +490,18 @@ function renderMain(){
  }
  const s=server(), c=channel();
  if(!s||!c){el.innerHTML=bgDiv+`<div class="empty">チャンネルを選んでください</div>`;return}
- if(c.type==="voice"){
+ if(c.type==="voice"||c.type==="stage"){
  const joined=state.voice&&state.voice.channelId===c.id;
  el.innerHTML=bgDiv+`<div class="chat-head"><button class="icon-btn menu-btn" data-action="toggle-sidebar">${icon("menu",20)}</button>
   <span class="hash">${icon("volume",22)}</span><h1>${esc(c.name)}</h1><span class="topic">${esc(s.name)}</span></div>
-  <div class="voice-stage"><div class="voice-grid">
+  <div class="voice-stage">
+  ${c.type==="stage"?`<div style="padding:16px 20px 0;color:#fff">
+    <div style="font-size:12px;font-weight:800;color:var(--muted)">スピーカー</div>
+    <div style="display:flex;gap:14px;margin-top:10px;align-items:center">${avatarHTML(me(),56,false)}
+     <div><b>${esc(me().name)}</b><div style="color:var(--muted);font-size:13px">主催者</div></div>
+     <button class="btn gray" data-action="raise-hand" style="margin-left:auto">${icon("hand",16)} 手を挙げる</button></div>
+    <div style="font-size:12px;font-weight:800;color:var(--muted);margin-top:18px">オーディエンス</div></div>`:""}
+  <div class="voice-grid">
   ${(()=>{let ids;
     if(state.online){ids=[...new Set((state.voicePresence||[]).filter(p=>p.channelId===c.id).map(p=>p.userId))];
       if(joined&&!ids.includes(myId()))ids.unshift(myId())}
@@ -533,6 +543,7 @@ function renderMain(){
   <button class="icon-btn" data-action="toggle-chan-mute" title="通知設定">${icon("bell",19)}</button>
   <button class="icon-btn" data-action="events" title="イベント">${icon("calendar",19)}</button>
   <button class="icon-btn" data-action="inbox" title="受信トレイ（メンション）">${icon("inbox",19)}</button>
+  ${c.type==="announce"?`<button class="btn" data-action="follow-announce" style="padding:5px 12px">フォロー</button>`:""}
   <button class="icon-btn" data-action="pins" title="ピン留め">${icon("pin",18)}</button>
   <button class="icon-btn" data-action="toggle-members" title="メンバーリスト">${icon("users",19)}</button>
   <input class="head-search" placeholder="検索（from:名前 has:image）" data-input="search" value="${esc(ui.search)}">
@@ -579,6 +590,9 @@ function render(){
  document.body.className="theme-"+state.settings.theme+(state.settings.compact?" compact":"");
  document.documentElement.style.setProperty("--accent",state.settings.accent);
  document.body.style.fontSize=(15*(state.settings.fontScale||100)/100)+"px";
+ document.body.style.filter=`saturate(${state.settings.saturation||100}%)`;
+ document.documentElement.style.setProperty("--msg-spacing",(state.settings.msgSpacing||100)/100);
+ document.body.classList.toggle("underline-links",!!state.settings.underlineLinks);
  renderRail();renderSidebar();renderMain();renderMembers();try{attachVoiceMedia()}catch(e){}
 }
 
@@ -747,6 +761,11 @@ function profileCard(u){
   ${u.bio?`<div class="pp-bio">${esc(u.bio)}</div>`:""}
   ${u.activity?`<div class="activity-box">${icon("rocket",15)} <b>${esc(u.activity)}</b><br><span style="color:var(--muted)">プレイ中</span></div>`:""}
   ${roles.length?`<div>${roles.map(r=>`<span class="role-chip"><i style="background:linear-gradient(90deg,${r.grad?r.grad[0]:r.color},${r.grad?r.grad[1]:r.color})"></i>${esc(r.name)}</span>`).join("")}</div>`:""}
+  ${(()=>{const mutual=state.servers.filter(sv=>u.id in (sv.memberRoles||{}));
+    return mutual.length?`<div class="pp-section">共通のサーバー — ${mutual.length}</div>
+     ${mutual.map(sv=>`<div style="display:flex;gap:8px;align-items:center;padding:4px 0">
+       <span class="avatar" style="width:28px;height:28px;background:linear-gradient(135deg,${sv.grad[0]},${sv.grad[1]});color:#fff">${patternSVG(sv.name)}<span class="initial">${esc(sv.name.slice(0,1))}</span></span>
+       ${esc(sv.name)}</div>`).join("")}`:""})()}
   <div class="pp-section">メンバー登録日</div>
   <div style="font-size:13px;color:var(--muted)">Hibiki：2026年12月22日${s?`<br>${esc(s.name)}：2026年12月22日`:""}</div>
   ${u.id!==myId()?`<div class="pp-section">メモ</div>
@@ -1102,7 +1121,12 @@ function settingsExtraBody(t,u,st){
  if(t==="boosts")return `<h3>サーバーブースト</h3>
    <p style="color:var(--muted);line-height:1.7">ブーストは10コインで何回でもできます（1コメント=1コイン）。</p>
    <div class="quest-row" style="padding:14px;margin-top:12px"><div style="flex:1">
-    <b>保有コイン</b></div><span class="coin">${icon("coin",15)} ${state.coins||0}</span></div>`;
+    <b>保有コイン</b></div><span class="coin">${icon("coin",15)} ${state.coins||0}</span></div>
+   <h3 style="margin-top:20px">コイン履歴</h3>
+   ${(state.coinLedger||[]).slice(0,20).map(l=>`<div class="quest-row" style="padding:10px 14px">
+     <div style="flex:1">${esc(l.reason)}<div style="color:var(--muted);font-size:12px">${fmtTime(l.time)}</div></div>
+     <b style="color:${l.delta>=0?"var(--green)":"var(--red)"}">${l.delta>=0?"+":""}${l.delta}</b></div>`).join("")
+     ||'<div class="empty">履歴はまだありません。1コメント=1コイン稼げます</div>'}`;
  if(t==="gifts")return `<h3>ギフトインベントリ</h3><div class="empty">ギフトはまだありません</div>`;
  if(t==="chat")return `<h3>チャット</h3>
    ${sw("コンパクト表示","メッセージの間隔を詰める","compact")}
@@ -1240,6 +1264,12 @@ function settingsModal(tab){
  body=`<h3>アクセシビリティ</h3>
  <div class="field"><label>文字サイズ ${st.fontScale||100}%</label>
   <input type="range" id="font-scale" min="85" max="125" step="5" value="${st.fontScale||100}"></div>
+ <div class="field"><label>彩度 ${st.saturation||100}%</label>
+  <input type="range" id="saturation" min="0" max="150" step="5" value="${st.saturation||100}"></div>
+ <div class="field"><label>メッセージ間隔 ${st.msgSpacing||100}%</label>
+  <input type="range" id="msg-spacing" min="50" max="150" step="10" value="${st.msgSpacing||100}"></div>
+ <div class="switch-row"><div class="sl">リンクに下線<small>リンクを見分けやすくする</small></div>
+  <button class="switch ${st.underlineLinks?"on":""}" data-action="toggle-setting" data-id="underlineLinks"></button></div>
  <div class="switch-row"><div class="sl">アニメーションを減らす<small>紙吹雪などの演出を抑える</small></div>
   <button class="switch ${st.reduceMotion?"on":""}" data-action="toggle-setting" data-id="reduceMotion"></button></div>
  <div class="switch-row"><div class="sl">コンパクト表示<small>メッセージの間隔を詰める</small></div>
@@ -1835,6 +1865,8 @@ document.addEventListener("click",e=>{
      username:"group",color:"#5865f2",status:"online",statusText:"グループDM",bio:"",badges:[],frame:"none"};
    state.dms[gid]=[{id:uid(),author:"hibiki_bot",text:"グループDMを作成しました。",time:Date.now(),reactions:{}}];
    state.view="dm";state.activeDM=gid;save();render();toast("グループDMを作成しました");break}
+ case "raise-hand":toast("手を挙げました。主催者の承認待ちです");popSound(660);break;
+ case "follow-announce":toast("アナウンスチャンネルをフォローしました");break;
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1872,6 +1904,8 @@ document.addEventListener("input",e=>{
  if(map[id]){map[id](e.target.value);save();syncProfile();renderRail();renderSidebar();renderMain();renderMembers();
   if(id.startsWith("pf-g")){/* プレビューは次回開いた時に反映 */}}
  if(id==="switcher-q"){switcherModal(e.target.value);return}
+ if(id==="saturation"){state.settings.saturation=+e.target.value;save();render();return}
+ if(id==="msg-spacing"){state.settings.msgSpacing=+e.target.value;save();render();return}
  if(id==="font-scale"){state.settings.fontScale=+e.target.value;save();render();return}
  if(id==="bg-dim"){state.settings.bgDim=e.target.value/100;save();renderMain()}
  if(id==="accent"){state.settings.accent=e.target.value;save();render()}
