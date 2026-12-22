@@ -192,12 +192,58 @@ state.servers.forEach(sv=>{sv.emojis=sv.emojis||[{name:"hibiki",emoji:"H"},{name
  sv.invites=sv.invites||[{code:sv.invite,uses:3,max:0}];
  sv.webhooks=sv.webhooks||[]; sv.automod=sv.automod||[]; sv.bans=sv.bans||[]});
 let ui={replyTo:null,editing:null,search:"",showMembers:true,typing:null,settingsTab:"profile",sidebarOpen:false,thread:null,effect:"",ssTab:"overview"};
-const save=()=>{try{localStorage.setItem("hibiki-v1",JSON.stringify(state))}catch(e){toast("保存容量がいっぱいです。大きな背景画像を外してください")}};
+let extrasHash="",extrasTimer=null;
+function syncServerExtras(){
+ if(!state.online)return;
+ const sv=server();if(!sv)return;
+ const extras={roles:sv.roles,events:sv.events,invites:sv.invites,webhooks:sv.webhooks,
+   audit:(sv.audit||[]).slice(0,50),emojis:sv.emojis,automod:sv.automod,bans:sv.bans,
+   memberRoles:sv.memberRoles};
+ const hash=sv.id+JSON.stringify(extras);
+ if(hash===extrasHash)return;
+ extrasHash=hash;
+ clearTimeout(extrasTimer);
+ extrasTimer=setTimeout(()=>{api("/api/servers/"+sv.id,"PATCH",{extras,boost:sv.boost}).catch(()=>{})},600);
+}
+const save=()=>{try{localStorage.setItem("hibiki-v1",JSON.stringify(state))}catch(e){toast("保存容量がいっぱいです。大きな背景画像を外してください")}
+ try{syncServerExtras()}catch(e){}};
 const myId=()=>state.myId||"me";
 const me=()=>state.users[myId()];
 const server=()=>state.servers.find(s=>s.id===state.activeServer);
 function allChannels(s){return s?s.categories.flatMap(c=>c.channels):[]}
 function channel(){const s=server();return allChannels(s).find(c=>c.id===state.activeChannel)}
+function coinPop(){
+ const el=document.createElement("div");el.textContent="+1 コイン";
+ el.style.cssText="position:fixed;right:22px;bottom:92px;z-index:400;background:#f0b232;color:#111;"
+  +"font-weight:800;border-radius:16px;padding:6px 14px;box-shadow:0 8px 20px rgba(0,0,0,.35);"
+  +"transition:all .9s ease;pointer-events:none";
+ document.body.append(el);
+ requestAnimationFrame(()=>{el.style.transform="translateY(-34px)";el.style.opacity="0"});
+ setTimeout(()=>el.remove(),950);
+}
+async function spendCoins(amount,reason){
+ if((state.coins||0)<amount){toast(`コインが足りません（あと${amount-(state.coins||0)}枚。1コメント=1コイン）`);return false}
+ state.coins-=amount;save();render();
+ if(isOnline()){
+   try{const r=await api("/api/coins/spend","POST",{amount,reason});
+     if(typeof r.coins==="number")state.coins=r.coins;save();render()}
+   catch(e){state.coins+=amount;save();render();toast(e.message);return false}
+ }
+ return true;
+}
+async function earnCoins(amount){
+ state.coins=(state.coins||0)+amount;save();render();
+ if(isOnline()){try{const r=await api("/api/coins/earn","POST",{amount});
+   if(typeof r.coins==="number")state.coins=r.coins;save();render()}catch(e){}}
+}
+function applyReaction(id,em){
+ const m=currentMessages().find(x=>x.id===id);if(!m)return;
+ m.reactions=m.reactions||{};m.reactions[em]=m.reactions[em]||[];
+ const i=m.reactions[em].indexOf(myId());
+ if(i>=0)m.reactions[em].splice(i,1);else m.reactions[em].push(myId());
+ closePopover();save();renderMain();
+ if(isOnline())api("/api/messages/"+id+"/react","POST",{emoji:em}).catch(()=>{});
+}
 function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;$("#toast-root").append(d);setTimeout(()=>d.remove(),2600)}
 
 /* ---------- 部品 ---------- */
@@ -249,10 +295,16 @@ function renderRail(){
 /* ---------- サイドバー ---------- */
 function userPanel(){
  const u=me();
- return `<div class="user-panel">
+ const voiceBar=state.voice?`<div style="background:#232428;padding:8px 12px;border-bottom:1px solid rgba(0,0,0,.3)">
+   <div style="color:var(--green);font-weight:700;font-size:14px">${icon("volume",15)} 通話中</div>
+   <div style="display:flex;gap:6px;margin-top:6px">
+    <button class="btn gray" data-action="toggle-mute" style="flex:1;padding:6px">${state.muted?"ミュート解除":"ミュート"}</button>
+    <button class="btn red" data-action="voice-leave" style="flex:1;padding:6px">退出</button></div></div>`:"";
+ return voiceBar+`<div class="user-panel">
  <button data-action="status-picker" title="ステータス">${avatarHTML(u,34)}</button>
  <button class="who" data-action="my-profile"><div class="uname">${nameHTML(u)}</div>
  <div class="ustatus">${esc(u.statusText||{online:"オンライン",idle:"退席中",dnd:"取り込み中",offline:"オフライン"}[u.status])}</div></button>
+ <span class="coin" title="1コメント=1コイン">${icon("coin",14)} ${state.coins||0}</span>
  <button class="icon-btn ${state.muted?"on":""}" data-action="toggle-mute" title="ミュート">${icon(state.muted?"micOff":"mic",19)}</button>
  <button class="icon-btn ${state.deafened?"on":""}" data-action="toggle-deafen" title="スピーカーミュート">${icon("phones",19)}</button>
  <button class="icon-btn" data-action="open-settings" title="ユーザー設定">${icon("gear",19)}</button></div>`}
@@ -283,7 +335,7 @@ function renderSidebar(){
  <div class="server-banner" style="${bannerStyle}">
   <button class="server-head" data-action="server-menu"><span>${esc(s.name)}</span><span class="chev">${icon("chevD",16)}</span></button>
  </div>
- <div class="boost-bar" data-action="boost" title="クリックでブースト！">${icon("bolt",15)} サーバーブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0} ブースト
+ <div class="boost-bar" data-action="boost" title="クリックでブースト（10コイン）">${icon("bolt",15)} サーバーブースト Lv.${Math.min(3,Math.floor((s.boost||0)/3)+ (s.boost?1:0))} ・ ${s.boost||0} ブースト
   <div class="boost-track"><div class="boost-fill" style="width:${Math.min(100,(s.boost||0)*9)}%"></div></div></div>
  <div class="channels">
  ${s.categories.map(cat=>`
@@ -476,12 +528,12 @@ function render(){
 
 /* ---------- v2 views ---------- */
 const SHOP=[
- {id:"frame-rainbow",kind:"frame",value:"rainbow",name:"レインボーフレーム",desc:"回る虹色のアイコンフレーム",price:500,icon:"party",bg:"linear-gradient(135deg,#ff3d77,#00c6ff)"},
- {id:"frame-gold",kind:"frame",value:"gold",name:"ゴールドフレーム",desc:"高級感のある金縁",price:800,icon:"crown",bg:"linear-gradient(135deg,#f6d365,#b8860b)"},
- {id:"effect-sparkle",kind:"effect",value:"sparkle",name:"キラキラエフェクト",desc:"プロフィールに星が舞う",price:600,icon:"sparkles",bg:"linear-gradient(135deg,#302b63,#ff3d77)"},
- {id:"plate-galaxy",kind:"nameplate",value:"linear-gradient(90deg,rgba(123,92,255,.45),rgba(0,229,255,.25))",name:"ギャラクシーネームプレート",desc:"メンバー一覧の名前背景",price:450,icon:"moon",bg:"linear-gradient(135deg,#1a1033,#7b5cff)"},
- {id:"plate-sakura",kind:"nameplate",value:"linear-gradient(90deg,rgba(255,158,203,.5),rgba(255,94,156,.2))",name:"サクラネームプレート",desc:"桜色の名前背景",price:350,icon:"flower",bg:"linear-gradient(135deg,#7a1f4d,#ff9ecb)"},
- {id:"bg-galaxy",kind:"bg",value:"radial-gradient(circle at 20% 20%,#7b5cff 0,transparent 40%),linear-gradient(160deg,#070714,#1a1033)",name:"ギャラクシー背景",desc:"チャット背景テーマ",price:400,icon:"rocket",bg:"linear-gradient(160deg,#070714,#302b63)"},
+ {id:"frame-rainbow",kind:"frame",value:"rainbow",name:"レインボーフレーム",desc:"回る虹色のアイコンフレーム",price:120,icon:"party",bg:"linear-gradient(135deg,#ff3d77,#00c6ff)"},
+ {id:"frame-gold",kind:"frame",value:"gold",name:"ゴールドフレーム",desc:"高級感のある金縁",price:200,icon:"crown",bg:"linear-gradient(135deg,#f6d365,#b8860b)"},
+ {id:"effect-sparkle",kind:"effect",value:"sparkle",name:"キラキラエフェクト",desc:"プロフィールに星が舞う",price:150,icon:"sparkles",bg:"linear-gradient(135deg,#302b63,#ff3d77)"},
+ {id:"plate-galaxy",kind:"nameplate",value:"linear-gradient(90deg,rgba(123,92,255,.45),rgba(0,229,255,.25))",name:"ギャラクシーネームプレート",desc:"メンバー一覧の名前背景",price:100,icon:"moon",bg:"linear-gradient(135deg,#1a1033,#7b5cff)"},
+ {id:"plate-sakura",kind:"nameplate",value:"linear-gradient(90deg,rgba(255,158,203,.5),rgba(255,94,156,.2))",name:"サクラネームプレート",desc:"桜色の名前背景",price:80,icon:"flower",bg:"linear-gradient(135deg,#7a1f4d,#ff9ecb)"},
+ {id:"bg-galaxy",kind:"bg",value:"radial-gradient(circle at 20% 20%,#7b5cff 0,transparent 40%),linear-gradient(160deg,#070714,#1a1033)",name:"ギャラクシー背景",desc:"チャット背景テーマ",price:90,icon:"rocket",bg:"linear-gradient(160deg,#070714,#302b63)"},
 ];
 function questList(){return [
  {id:"daily",name:"デイリーログイン",desc:"Hibikiを開く",reward:100,goal:1,prog:1},
@@ -520,22 +572,26 @@ function renderSpecial(el,bgDiv){
     <p>本家では有料のNitro・ブースト・装飾・テーマを、Hibikiでは最初から全開放。<br>
     ボタン1つで全アイテムを受け取れます。</p>
     <button class="btn" data-action="claim-premium" style="background:#fff;color:#5865f2;font-size:16px;padding:13px 34px;margin-top:16px">
-     全特典を無料で受け取る</button></div>
+     全特典を無料で受け取る（+100コイン）</button></div>
    ${rows.map(([name,desc])=>`<div class="compare-row">
      <span style="color:var(--accent)">${icon("gem",26)}</span>
      <div style="flex:1"><b>${name}</b><div style="color:var(--muted);font-size:13px">${desc}</div></div>
      <span class="paid">本家: 有料</span><span class="free-tag">Hibiki: 無料</span></div>`).join("")}
   </div>`;return}
  if(state.view==="shop"){
- el.innerHTML=bgDiv+head("","ショップ")+`<div class="shop-grid">
+ el.innerHTML=bgDiv+head("bag","ショップ")+`<div style="padding:18px 22px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+   <span class="coin">${icon("coin",16)} ${state.coins||0} コイン</span>
+   <span style="color:var(--muted);font-size:13px">1コメント = 1コイン。クエストでも稼げます。</span>
+   <button class="btn" data-action="gacha" style="margin-left:auto">ガチャを引く（30コイン）</button></div>
+  <div class="shop-grid">
   ${SHOP.map(item=>{const owned=state.inventory.includes(item.id);return `
   <div class="shop-card"><div class="shop-preview" style="background:${item.bg};color:#fff">${icon(item.icon,56)}</div>
    <div class="shop-body"><h3>${item.name}</h3><p>${item.desc}</p>
    <button class="btn ${owned?"gray":""}" data-action="shop-buy" data-id="${item.id}" style="width:100%">
-    ${owned?"装備する":"無料で受け取る"}</button></div></div>`}).join("")}
+    ${owned?"装備する":item.price+" コイン"}</button></div></div>`}).join("")}
  </div>`;return}
  if(state.view==="quests"){
- el.innerHTML=bgDiv+head("","クエスト")+`<div class="friends">
+ el.innerHTML=bgDiv+head("trophy","クエスト")+`<div class="friends">
   <p style="color:var(--muted);margin-bottom:16px">クエストを達成してコインを集め、ショップでフレームやエフェクトと交換しよう。</p>
   ${questList().map(q=>{const claimed=state.quests[q.id];const done=q.prog>=q.goal;return `
   <div class="quest-row"><span style="color:var(--accent)">${icon(done?"trophy":"star",34)}</span>
@@ -544,7 +600,7 @@ function renderSpecial(el,bgDiv){
    <button class="btn ${claimed?"gray":done?"green":"gray"}" data-action="quest-claim" data-id="${q.id}" ${claimed||!done?"disabled style='opacity:.55;width:auto'":""}>
    ${claimed?"受取済み":" "+q.reward+" 受取る"}</button></div>`}).join("")}
  </div>`;return}
- el.innerHTML=bgDiv+head("","アプリ / Bot")+`<div class="friends">
+ el.innerHTML=bgDiv+head("bot","アプリ / Bot")+`<div class="friends">
  <p style="color:var(--muted);margin-bottom:16px">Botを現在のサーバー「${esc(server()?.name||"")}」に追加できます。</p>
  ${BOTS.map(b=>{const installed=server()&&b.id in (server().memberRoles||{});return `
   <div class="quest-row"><span class="avatar" style="width:52px;height:52px;background:${b.color};color:#fff">${patternSVG(b.name)}<span class="initial">${icon(b.emoji,27)}</span></span>
@@ -642,7 +698,23 @@ function addServerModal(tab="create"){
         :`<button class="btn ghost" data-action="close-modal">キャンセル</button><button class="btn" data-action="join-server">参加</button>`));
  const f=$("#ns-name")||$("#join-code"); if(f)f.focus();
 }
+async function discoverModalOnline(){
+ openModal(modalShell("サーバーを探す",'<div class="empty">読み込み中...</div>'));
+ try{
+   const data=await api("/api/discover");
+   openModal(modalShell("サーバーを探す",
+     data.servers.map(sv=>`<div class="quest-row">
+       <span class="avatar" style="width:52px;height:52px;background:linear-gradient(135deg,${sv.grad[0]},${sv.grad[1]});color:#fff">
+        ${patternSVG(sv.name)}<span class="initial">${esc((sv.icon&&sv.icon.length<=2?sv.icon:sv.name.slice(0,1)))}</span></span>
+       <div style="flex:1"><b>${esc(sv.name)}</b>
+        <div style="color:var(--muted);font-size:13px">メンバー ${sv.members}人 ・ 招待コード ${esc(sv.invite)}</div></div>
+       <button class="btn ${sv.joined?"gray":""}" data-action="join-discover-online" data-id="${esc(sv.invite)}">
+        ${sv.joined?"開く":"参加"}</button></div>`).join("")
+     ||'<div class="empty">公開サーバーはまだありません</div>'));
+ }catch(e){toast(e.message)}
+}
 function discoverModal(){
+ if(state.online){discoverModalOnline();return}
  openModal(modalShell("サーバーを探す",DISCOVER.map((d,i)=>`
  <div class="friend-row" style="border:0;background:var(--side);border-radius:10px;margin-bottom:10px">
   <span class="avatar" style="width:52px;height:52px;background:linear-gradient(135deg,${d.grad[0]},${d.grad[1]});color:#fff">${patternSVG(d.name)}<span class="initial">${icon(d.icon,27)}</span></span>
@@ -986,7 +1058,9 @@ function pushMessage(text,author,extra={}){author=author||myId();
  const m={id:uid(),author,text,time:now(),reactions:{},replyTo:ui.replyTo||undefined,...extra};
  if(state.view==="dm"){(state.dms[state.activeDM]=state.dms[state.activeDM]||[]).push(m)}
  else{(state.messages[state.activeChannel]=state.messages[state.activeChannel]||[]).push(m)}
- ui.replyTo=null;save();render();if(author===myId())popSound();
+ ui.replyTo=null;
+ if(author===myId()&&(m.text||m.sticker||m.image)){state.coins=(state.coins||0)+1;coinPop()}
+ save();render();if(author===myId())popSound();
  if(isOnline()&&author===myId()){
    const channelId=state.view==="dm"?["dm",myId(),state.activeDM].sort().join(":").replace(/^dm:/,"dm:")
      :state.activeChannel;
@@ -994,7 +1068,8 @@ function pushMessage(text,author,extra={}){author=author||myId();
    api("/api/messages","POST",{channelId:dmId,text:m.text,replyTo:m.replyTo,
      title:m.title,sticker:m.sticker,image:m.image&&m.image.length<900000?m.image:undefined,
      effect:m.effect,poll:m.poll})
-     .then(r=>{m.id=r.message.id;m.time=r.message.time;save();renderMain()})
+     .then(r=>{m.id=r.message.id;m.time=r.message.time;
+       if(typeof r.coins==="number")state.coins=r.coins;save();render()})
      .catch(e=>toast("送信に失敗しました: "+e.message));
  }
  return m;
@@ -1148,8 +1223,11 @@ document.addEventListener("click",e=>{
   m.poll.options.forEach(o=>o.votes=o.votes.filter(v=>v!==myId()));
   m.poll.options[+t.dataset.idx].votes.push(myId());save();renderMain();popSound();
   if(isOnline())api("/api/messages/"+id+"/vote","POST",{idx:+t.dataset.idx}).catch(()=>{});break}
- case "boost":s.boost=(s.boost||0)+1;save();renderSidebar();confetti();popSound(880);
-  toast(`無料ブーストしました！現在 ${s.boost} ブースト（無制限）`);break;
+ case "boost":(async()=>{if(!(await spendCoins(10,"boost")))return;
+   s.boost=(s.boost||0)+1;save();renderSidebar();confetti();popSound(880);syncServerExtras();
+   toast(`ブーストしました！現在 ${s.boost} ブースト`)})();break;
+ case "boost-old":s.boost=(s.boost||0)+1;save();renderSidebar();confetti();popSound(880);
+  break;
  case "welcome-close":localStorage.setItem("hibiki-welcomed-v2","1");closeModal();confetti();break;
  case "toggle-sound":state.settings.sound=state.settings.sound===false?true:false;save();settingsModal(ui.settingsTab);break;
  case "toggle-compact":state.settings.compact=!state.settings.compact;save();render();settingsModal("appearance");break;
@@ -1157,7 +1235,9 @@ document.addEventListener("click",e=>{
  case "toggle-badge":{me().badges=me().badges||[];const i=me().badges.indexOf(id);
   if(i>=0)me().badges.splice(i,1);else if(me().badges.length<4)me().badges.push(id);else toast("バッジは4つまで");
   save();render();syncProfile();settingsModal("profile");break}
- case "dm-call":toast("通話はボイスチャンネルから参加できます");break;
+ case "dm-call":{const cid="dm:"+[myId(),state.activeDM].sort().join(":");
+   if(state.voice&&state.voice.channelId===cid){leaveVoice()}
+   else joinVoice(cid);break}
  case "emoji":{const r=t.getBoundingClientRect();
   popoverAt(r.left-300,r.top-330,`<div class="pop-head">リアクション</div>
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
@@ -1170,6 +1250,11 @@ document.addEventListener("click",e=>{
    <div class="pop-head">スーパーリアクション（無料）</div><div class="emoji-grid">
    ${REACTION_ICONS.map(([em,label])=>`<button data-action="react" data-id="${id}" data-emoji="${em}-super" title="スーパー${label}" style="color:#f0b232">${icon(em,26)}</button>`).join("")}</div>`,"emoji-pop");break}
  case "react":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
+  const em=t.dataset.emoji;
+  if(em.endsWith("-super")&&!(m.reactions?.[em]||[]).includes(myId())){
+    spendCoins(5,"super-reaction").then(ok=>{if(ok)applyReaction(id,em)});break}
+  applyReaction(id,em);break}
+ case "react-apply":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
   m.reactions=m.reactions||{};const em=t.dataset.emoji;
   m.reactions[em]=m.reactions[em]||[];
   const i=m.reactions[em].indexOf(myId());
@@ -1238,18 +1323,23 @@ document.addEventListener("click",e=>{
   if(isOnline())api("/api/servers/"+deletedId,"DELETE").then(()=>bootstrapOnline()).catch(e=>toast(e.message));
   break}
  case "go-view":state.view=id;ui.sidebarOpen=false;save();render();break;
- case "shop-buy":{const item=SHOP.find(x=>x.id===id);if(!item)break;
+ case "shop-buy":{(async()=>{const item=SHOP.find(x=>x.id===id);if(!item)return;
   if(!state.inventory.includes(id)){
-   state.inventory.push(id);confetti();toast(`「${item.name}」を無料で受け取りました`)}
+   if(!(await spendCoins(item.price,"shop:"+id)))return;
+   state.inventory.push(id);confetti();toast(`「${item.name}」を購入しました`)}
   if(item.kind==="frame")me().frame=item.value;
   if(item.kind==="effect")me().effect=item.value;
   if(item.kind==="nameplate")me().nameplate=item.value;
   if(item.kind==="bg"){state.settings.bg=item.value;state.settings.bgImage=""}
-  save();render();syncProfile();break}
+  save();render();syncProfile()})();break}
  case "quest-claim":{const q=questList().find(x=>x.id===id);
-  if(q&&!state.quests[id]&&q.prog>=q.goal){state.quests[id]=true;state.coins+=q.reward;
+  if(q&&!state.quests[id]&&q.prog>=q.goal){state.quests[id]=true;earnCoins(q.reward);
    confetti();popSound(880);save();render();toast(` ${q.reward} コイン獲得！`)}break}
  case "install-bot":{const b=BOTS.find(x=>x.id===id);if(!b||!s)break;
+  if(isOnline()){if(id in s.memberRoles){toast("すでに追加済みです");break}
+   api("/api/bots/install","POST",{serverId:s.id,botId:id})
+    .then(()=>bootstrapOnline()).then(()=>{confetti();toast(b.name+" を追加しました")})
+    .catch(e=>toast(e.message));break}
   if(id in s.memberRoles){toast("すでに追加済みです");break}
   state.users[id]=state.users[id]||{id,name:b.name,username:id,avatar:"",emoji:b.emoji,color:b.color,
    frame:"neon",grad:[b.color,"#00e5ff"],gradAnim:false,status:"online",statusText:b.desc,bio:b.desc,
@@ -1322,7 +1412,14 @@ document.addEventListener("click",e=>{
  case "create-webhook":{const name=$("#webhook-name").value.trim()||"Webhook";
   s.webhooks.push({id:uid(),name});audit(s,`がWebhook「${name}」を作成しました`);
   save();serverSettingsModal("webhooks");break}
- case "test-webhook":{const w=s.webhooks[+id];const first=allChannels(s).find(x=>x.type==="text");
+ case "test-webhook":{const w=s.webhooks[+id];
+  if(isOnline()&&w){syncServerExtras();
+   setTimeout(()=>{fetch(API_BASE+"/api/webhooks/"+s.id+"/"+w.id,{method:"POST",
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({text:"Webhookテスト送信です。外部サービスからこう届きます。"})})
+     .then(r=>r.json()).then(d=>{if(d.error)toast(d.error);else{closeModal();toast("Webhookメッセージを送信しました")}})
+     .catch(e=>toast(e.message))},800);break}
+  const first=allChannels(s).find(x=>x.type==="text");
   if(w&&first){state.users["webhook_"+w.id]={id:"webhook_"+w.id,name:w.name,username:"webhook",avatar:"",
    emoji:"",color:"#80848e",frame:"none",grad:["#dbdee1","#dbdee1"],status:"online",statusText:"",
    bio:"Webhook",banner:"#2b2d31",bot:true,badges:[]};
@@ -1401,7 +1498,7 @@ document.addEventListener("click",e=>{
      .map(([k,v])=>`<div class="quest-row" style="padding:10px 14px"><code>${k}</code>
       <span style="color:var(--muted)">${v}</span></div>`).join("")}`));break;
  case "claim-premium":
-   state.inventory=[...new Set([...state.inventory,...SHOP.map(x=>x.id)])];
+   earnCoins(100);
    me().badges=[...new Set([...(me().badges||[]),"gem","crown","star"])].slice(0,4);
    me().frame="rainbow";me().effect="sparkle";state.premium=true;
    save();render();syncProfile();confetti();setTimeout(confetti,350);
@@ -1411,6 +1508,20 @@ document.addEventListener("click",e=>{
  case "client-theme":state.settings.accent=id;state.settings.bg=t.dataset.bg||"";
    state.settings.bgImage="";save();render();settingsModal("appearance");
    toast("クライアントテーマを変更しました（無料）");break;
+ case "gacha":(async()=>{
+   if(!(await spendCoins(30,"gacha")))return;
+   const pool=[...SHOP.filter(x=>!state.inventory.includes(x.id)).map(x=>({type:"item",item:x})),
+     {type:"coins",amount:50},{type:"coins",amount:20},{type:"coins",amount:100},
+     {type:"badge",badge:"gem"},{type:"badge",badge:"flame"}];
+   const prize=pool[Math.floor(Math.random()*pool.length)];
+   confetti();
+   if(prize.type==="item"){state.inventory.push(prize.item.id);toast("ガチャ: 「"+prize.item.name+"」獲得！")}
+   else if(prize.type==="coins"){await earnCoins(prize.amount);toast("ガチャ: "+prize.amount+"コイン獲得！")}
+   else{me().badges=[...new Set([...(me().badges||[]),prize.badge])].slice(0,4);syncProfile();toast("ガチャ: バッジ獲得！")}
+   save();render()})();break;
+ case "join-discover-online":closeModal();
+   api("/api/servers/join","POST",{code:id}).then(r=>bootstrapOnline(r.id))
+    .then(()=>toast("サーバーに参加しました")).catch(e=>toast(e.message));break;
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -1566,7 +1677,7 @@ async function api(path,method="GET",body){
 }
 function applyBootstrap(data,selectServerId){
  const prevView=state.view,prevServer=state.activeServer,prevChannel=state.activeChannel;
- state.online=true;state.myId=data.me.id;
+ state.online=true;state.myId=data.me.id;state.coins=data.me.coins||0;extrasHash="";
  state.users=data.users;state.servers=data.servers;state.messages=data.messages;state.dms=data.dms;
  // preserve local-only server extras defaults
  state.servers.forEach(sv=>{sv.emojis=sv.emojis||[];sv.audit=sv.audit||[];sv.events=sv.events||[];
@@ -1578,7 +1689,11 @@ function applyBootstrap(data,selectServerId){
    state.activeChannel=(allChannels(sv).find(c=>c.type!=="voice")||allChannels(sv)[0])?.id;
  else state.activeChannel=prevChannel;
  if(prevView==="dm"&&!state.users[state.activeDM])state.view="server";
- save();render();
+ save();
+ {const sv=server();if(sv)extrasHash=sv.id+JSON.stringify({roles:sv.roles,events:sv.events,
+   invites:sv.invites,webhooks:sv.webhooks,audit:(sv.audit||[]).slice(0,50),emojis:sv.emojis,
+   automod:sv.automod,bans:sv.bans,memberRoles:sv.memberRoles})}
+ render();
 }
 async function bootstrapOnline(selectServerId){
  const data=await api("/api/bootstrap");
@@ -1629,6 +1744,7 @@ function handleWS(d){
    for(const k in state.dms)state.dms[k]=state.dms[k].filter(m=>m.id!==d.messageId);
    save();renderMain();return}
  if(d.type==="user-update"){state.users[d.user.id]=d.user;render();return}
+ if(d.type==="server-update"&&d.from===myId())return;
  if(["channel-create","channel-update","server-update","member-join"].includes(d.type)){
    bootstrapOnline().catch(()=>{});return}
 }

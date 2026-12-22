@@ -112,7 +112,7 @@ function publicUser(u) {
     banner: profile.banner || "linear-gradient(135deg,#302b63,#ff3d77)",
     bannerImg: profile.bannerImg || "", activity: profile.activity || "",
     nameplate: profile.nameplate || "", effect: profile.effect || "",
-    bot: u.username === "hibiki_bot",
+    bot: u.username === "hibiki_bot", coins: u.coins || 0,
   };
 }
 async function ensureSeed(env) {
@@ -282,6 +282,31 @@ export default {
       const token = await sign(env, { sub: user.id, exp: now() + 30 * 864e5 });
       return json({ token, user: publicUser(user) });
     }
+    const whMatch = path.match(/^\/api\/webhooks\/([\w-]+)\/([\w-]+)$/);
+    if (whMatch && req.method === "POST") {
+      const srv = await env.DB.prepare("SELECT * FROM servers WHERE id=?").bind(whMatch[1]).first();
+      if (!srv) return err("サーバーがありません", 404);
+      const extras = JSON.parse(srv.extras || "{}");
+      const hook = (extras.webhooks || []).find((w) => w.id === whMatch[2]);
+      if (!hook) return err("Webhookがありません", 404);
+      const first = await env.DB.prepare(
+        "SELECT id FROM channels WHERE server_id=? AND type='text' ORDER BY position LIMIT 1")
+        .bind(srv.id).first();
+      if (!first) return err("チャンネルがありません", 404);
+      const hookUserId = "webhook_" + hook.id;
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO users(id,username,display_name,pass_hash,salt,profile,created_at) VALUES(?,?,?,?,?,?,?)"
+      ).bind(hookUserId, hookUserId, hook.name, "-", "-", JSON.stringify({ color: "#80848e" }), now()).run();
+      const mid = uid();
+      await env.DB.prepare(
+        "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at) VALUES(?,?,?,?,?,?,?)"
+      ).bind(mid, first.id, hookUserId, String(body.text || "").slice(0, 2000), "{}", "[]", now()).run();
+      const row = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(mid).first();
+      const hu = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(hookUserId).first();
+      await broadcast(env, { type: "message", channelId: first.id, serverId: srv.id,
+        message: msgRow(row), author: publicUser(hu) });
+      return json({ ok: true });
+    }
     const me = await authUser(req, env);
     if (!me) return err("ログインが必要です", 401);
 
@@ -310,16 +335,23 @@ export default {
           if (!cat) { cat = { id: "cat-" + c.category, name: c.category, channels: [] }; cats.push(cat); }
           cat.channels.push({ id: c.id, name: c.name, type: c.type, topic: c.topic || "", unread: 0 });
         }
+        const extras = JSON.parse(s.extras || "{}");
         const memberRoles = {};
         members.forEach((m) => { memberRoles[m.user_id] = m.role === "admin" ? ["r1"] : []; });
+        if (extras.memberRoles) for (const [uid2, roles] of Object.entries(extras.memberRoles)) {
+          if (uid2 in memberRoles) memberRoles[uid2] = roles;
+        }
         servers.push({
           id: s.id, name: s.name, icon: s.icon, grad: JSON.parse(s.grad || '["#5865f2","#ec4899"]'),
           banner: s.banner || "linear-gradient(135deg,#302b63,#ff3d77)", bannerImg: s.banner_img || "",
           iconImg: s.icon_img || "", invite: s.invite, owner: s.owner_id, boost: s.boost || 0,
-          roles: [{ id: "r1", name: "管理者", color: "#f23f43", grad: ["#ff512f", "#dd2476"] }],
+          roles: extras.roles || [{ id: "r1", name: "管理者", color: "#f23f43", grad: ["#ff512f", "#dd2476"] }],
           memberRoles, categories: cats,
-          emojis: JSON.parse(s.emojis || "[]"), audit: [], events: [], invites: [{ code: s.invite, uses: 0, max: 0 }],
-          webhooks: [], automod: JSON.parse(s.automod || "[]"), bans: [],
+          emojis: extras.emojis || JSON.parse(s.emojis || "[]"),
+          audit: extras.audit || [], events: extras.events || [],
+          invites: extras.invites || [{ code: s.invite, uses: 0, max: 0 }],
+          webhooks: extras.webhooks || [],
+          automod: extras.automod || JSON.parse(s.automod || "[]"), bans: extras.bans || [],
         });
       }
       const chanIds = servers.flatMap((s) => s.categories.flatMap((c) => c.channels.map((x) => x.id)));
@@ -412,7 +444,52 @@ export default {
           body.automod ? JSON.stringify(body.automod) : s.automod,
           body.emojis ? JSON.stringify(body.emojis) : s.emojis,
           body.boost ?? s.boost ?? 0, s.id).run();
-      await broadcast(env, { type: "server-update", serverId: s.id });
+      if (body.extras) {
+        await env.DB.prepare("UPDATE servers SET extras=? WHERE id=?")
+          .bind(JSON.stringify(body.extras).slice(0, 200000), s.id).run();
+      }
+      await broadcast(env, { type: "server-update", serverId: s.id, from: me.id });
+      return json({ ok: true });
+    }
+    if (path === "/api/discover" && req.method === "GET") {
+      const rows = (await env.DB.prepare(
+        `SELECT s.id, s.name, s.icon, s.grad, s.invite,
+          (SELECT COUNT(*) FROM members m WHERE m.server_id=s.id) AS member_count,
+          EXISTS(SELECT 1 FROM members m2 WHERE m2.server_id=s.id AND m2.user_id=?) AS joined
+         FROM servers s ORDER BY member_count DESC LIMIT 50`).bind(me.id).all()).results;
+      return json({ servers: rows.map((r) => ({ id: r.id, name: r.name, icon: r.icon,
+        grad: JSON.parse(r.grad || '["#5865f2","#ec4899"]'), invite: r.invite,
+        members: r.member_count, joined: !!r.joined })) });
+    }
+    if (path === "/api/bots/install" && req.method === "POST") {
+      const bots = {
+        bot_music: ["Music Bot", "#ec4899", "ボイスで音楽再生・キュー管理"],
+        bot_mod: ["Mod Bot", "#23a55a", "自動モデレーション・警告・ログ"],
+        bot_level: ["Level Bot", "#f0b232", "XP・レベル・ランキング"],
+        bot_weather: ["防災 Bot", "#00a8fc", "地震・津波・天気を通知"],
+      };
+      const bot = bots[body.botId];
+      if (!bot) return err("Botが見つかりません", 404);
+      if (!(await isMember(env, body.serverId, me.id))) return err("権限がありません", 403);
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO users(id,username,display_name,pass_hash,salt,profile,created_at) VALUES(?,?,?,?,?,?,?)"
+      ).bind(body.botId, body.botId, bot[0], "-", "-",
+        JSON.stringify({ color: bot[1], frame: "neon", statusText: bot[2], bio: bot[2] }), now()).run();
+      await env.DB.prepare("INSERT OR IGNORE INTO members(server_id,user_id,role) VALUES(?,?,?)")
+        .bind(body.serverId, body.botId, "member").run();
+      const first = await env.DB.prepare(
+        "SELECT id FROM channels WHERE server_id=? AND type='text' ORDER BY position LIMIT 1")
+        .bind(body.serverId).first();
+      if (first) {
+        const mid = uid();
+        await env.DB.prepare(
+          "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at) VALUES(?,?,?,?,?,?,?)"
+        ).bind(mid, first.id, body.botId, `**${bot[0]}** がサーバーに参加しました。${bot[2]}`, "{}", "[]", now()).run();
+        const row = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(mid).first();
+        const botUser = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(body.botId).first();
+        await broadcast(env, { type: "message", channelId: first.id, serverId: body.serverId,
+          message: msgRow(row), author: publicUser(botUser) });
+      }
       return json({ ok: true });
     }
     if (path === "/api/channels" && req.method === "POST") {
@@ -462,10 +539,55 @@ export default {
       ).bind(id, channelId, me.id, text, body.replyTo || null, "{}", "[]",
         body.title || null, body.sticker || null, image, body.effect || null,
         body.poll ? JSON.stringify(body.poll) : null, now()).run();
+      await env.DB.prepare("UPDATE users SET coins=COALESCE(coins,0)+1 WHERE id=?").bind(me.id).run();
+      const coinRow = await env.DB.prepare("SELECT coins FROM users WHERE id=?").bind(me.id).first();
       const row = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(id).first();
       const message = msgRow(row);
       await broadcast(env, { type: "message", channelId, serverId, message, author: publicUser(me) });
-      return json({ message });
+      // Bot auto-replies for installed bots
+      if (serverId && text) {
+        const botRows = (await env.DB.prepare(
+          "SELECT user_id FROM members WHERE server_id=? AND user_id LIKE 'bot_%'").bind(serverId).all()).results;
+        for (const { user_id: botId } of botRows) {
+          let reply = null;
+          if (botId === "bot_music" && /^\/(music|play)\b/.test(text))
+            reply = "キューに追加しました。ボイスチャンネルで再生します。";
+          if (botId === "bot_level" && /^\/(level|rank)\b/.test(text)) {
+            const cnt = await env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE author_id=?").bind(me.id).first();
+            reply = `${me.display_name} のレベルは ${Math.floor(Math.sqrt(cnt.n)) + 1}（メッセージ ${cnt.n} 件）です。`;
+          }
+          if (botId === "bot_weather" && /^\/(weather|tenki)\b/.test(text))
+            reply = "防災Bot: 現在、緊急の地震・津波情報はありません。NEiNで最新情報を確認できます。";
+          if (botId === "bot_mod" && /^\/(mod|warn)\b/.test(text))
+            reply = "Mod Bot: モデレーションは正常に動作しています。";
+          if (reply) {
+            const mid = uid();
+            await env.DB.prepare(
+              "INSERT INTO messages(id,channel_id,author_id,text,reactions,thread,created_at) VALUES(?,?,?,?,?,?,?)"
+            ).bind(mid, channelId, botId, reply, "{}", "[]", now()).run();
+            const brow = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(mid).first();
+            const buser = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(botId).first();
+            await broadcast(env, { type: "message", channelId, serverId,
+              message: msgRow(brow), author: publicUser(buser) });
+          }
+        }
+      }
+      return json({ message, coins: coinRow.coins });
+    }
+    if (path === "/api/coins/spend" && req.method === "POST") {
+      const amount = Math.floor(Number(body.amount) || 0);
+      if (amount <= 0 || amount > 100000) return err("金額が不正です");
+      const u = await env.DB.prepare("SELECT coins FROM users WHERE id=?").bind(me.id).first();
+      if ((u.coins || 0) < amount) return err("コインが足りません", 402);
+      await env.DB.prepare("UPDATE users SET coins=coins-? WHERE id=?").bind(amount, me.id).run();
+      const after = await env.DB.prepare("SELECT coins FROM users WHERE id=?").bind(me.id).first();
+      return json({ coins: after.coins });
+    }
+    if (path === "/api/coins/earn" && req.method === "POST") {
+      const amount = Math.min(500, Math.max(0, Math.floor(Number(body.amount) || 0)));
+      await env.DB.prepare("UPDATE users SET coins=COALESCE(coins,0)+? WHERE id=?").bind(amount, me.id).run();
+      const after = await env.DB.prepare("SELECT coins FROM users WHERE id=?").bind(me.id).first();
+      return json({ coins: after.coins });
     }
     const msgMatch = path.match(/^\/api\/messages\/([\w-]+)(\/(react|thread|vote))?$/);
     if (msgMatch) {

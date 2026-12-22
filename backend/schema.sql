@@ -1,11 +1,12 @@
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL,
   pass_hash TEXT NOT NULL, salt TEXT NOT NULL, profile TEXT DEFAULT '{}', created_at INTEGER,
-  google_sub TEXT UNIQUE);
+  google_sub TEXT UNIQUE, coins INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS servers(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, icon TEXT, grad TEXT, banner TEXT,
   banner_img TEXT, icon_img TEXT, owner_id TEXT, invite TEXT UNIQUE,
-  boost INTEGER DEFAULT 0, automod TEXT DEFAULT '[]', emojis TEXT DEFAULT '[]', created_at INTEGER);
+  boost INTEGER DEFAULT 0, automod TEXT DEFAULT '[]', emojis TEXT DEFAULT '[]', created_at INTEGER,
+  extras TEXT DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS members(
   server_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT DEFAULT 'member',
   PRIMARY KEY(server_id, user_id));
