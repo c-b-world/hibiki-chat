@@ -466,3 +466,16 @@ body.compact .msg .avatar-wrap{display:none}
  .settings-nav{padding-right:64px}
  .settings-close span{display:none}
 }
+.server-head{flex:none;height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;width:100%;
+ box-shadow:0 1px 0 rgba(0,0,0,.3);text-align:left}
+.server-head span:first-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.server-banner .server-head{box-shadow:none;padding:0}
+.user-panel .badge,.user-panel .premium-badge{display:none}
+.user-panel{overflow:visible}
+.settings-main .profile-preview{width:340px;max-width:100%;margin-bottom:24px;border-radius:8px}
+.cgear{opacity:0;color:var(--muted);display:inline-flex}
+.chan:hover .cgear{opacity:1}
+.cbadge{background:var(--red);color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;
+ border-radius:9px;display:grid;place-items:center;padding:0 5px}
+.user-panel .who{display:block;text-align:left;min-width:0}
+.user-panel .uname,.user-panel .ustatus{width:100%}
