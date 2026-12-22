@@ -352,16 +352,21 @@ export default {
         if (extras.memberRoles) for (const [uid2, roles] of Object.entries(extras.memberRoles)) {
           if (uid2 in memberRoles) memberRoles[uid2] = roles;
         }
-        if (me.is_admin) memberRoles[me.id] = ["r-hibikicchi", ...(memberRoles[me.id] || [])];
+        if (me.is_admin) memberRoles[me.id] = [...new Set(["r-hibikicchi", ...(memberRoles[me.id] || [])])];
+        for (const k in memberRoles) memberRoles[k] = [...new Set(memberRoles[k] || [])];
         servers.push({
           id: s.id, name: s.name, icon: s.icon, grad: JSON.parse(s.grad || '["#5865f2","#ec4899"]'),
           banner: s.banner || "linear-gradient(135deg,#302b63,#ff3d77)", bannerImg: s.banner_img || "",
           iconImg: s.icon_img || "", invite: s.invite, owner: s.owner_id, boost: s.boost || 0,
-          roles: [
-            ...(me.is_admin ? [{ id: "r-hibikicchi", name: "ひびきっち", color: "#f0b232",
-              grad: ["#f6d365", "#eb459e"] }] : []),
-            ...(extras.roles || [{ id: "r1", name: "管理者", color: "#f23f43", grad: ["#ff512f", "#dd2476"] }]),
-          ],
+          roles: (() => {
+            const base = extras.roles || [{ id: "r1", name: "管理者", color: "#f23f43", grad: ["#ff512f", "#dd2476"] }];
+            const seen = new Set(); const deduped = [];
+            for (const r of base) { if (!r || seen.has(r.id)) continue; seen.add(r.id); deduped.push(r); }
+            const rest = deduped.filter((r) => r.id !== "r-hibikicchi");
+            return me.is_admin
+              ? [{ id: "r-hibikicchi", name: "ひびきっち", color: "#f0b232", grad: ["#f6d365", "#eb459e"] }, ...rest]
+              : rest;
+          })(),
           memberRoles, categories: cats,
           emojis: extras.emojis || JSON.parse(s.emojis || "[]"),
           audit: extras.audit || [], events: extras.events || [],

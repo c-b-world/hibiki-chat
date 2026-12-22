@@ -206,7 +206,7 @@ let extrasHash="",extrasTimer=null;
 function syncServerExtras(){
  if(!state.online)return;
  const sv=server();if(!sv)return;
- const extras={roles:sv.roles,events:sv.events,invites:sv.invites,webhooks:sv.webhooks,
+ const extras={roles:(sv.roles||[]).filter((r,i,arr)=>arr.findIndex(x=>x.id===r.id)===i),events:sv.events,invites:sv.invites,webhooks:sv.webhooks,
    audit:(sv.audit||[]).slice(0,50),emojis:sv.emojis,automod:sv.automod,bans:sv.bans,
    memberRoles:sv.memberRoles,everyonePerms:sv.everyonePerms||{}};
  const hash=sv.id+JSON.stringify(extras);
@@ -2241,7 +2241,10 @@ function applyBootstrap(data,selectServerId){
  state.online=true;state.myId=data.me.id;state.coins=data.me.coins||0;extrasHash="";
  state.users=data.users;state.servers=data.servers;state.messages=data.messages;state.dms=data.dms;
  // preserve local-only server extras defaults
- state.servers.forEach(sv=>{sv.emojis=sv.emojis||[];sv.audit=sv.audit||[];sv.events=sv.events||[];
+ state.servers.forEach(sv=>{const seen=new Set();
+   sv.roles=(sv.roles||[]).filter(r=>r&&!seen.has(r.id)&&seen.add(r.id));
+   if(sv.memberRoles)for(const k in sv.memberRoles)sv.memberRoles[k]=[...new Set(sv.memberRoles[k]||[])];
+   sv.emojis=sv.emojis||[];sv.audit=sv.audit||[];sv.events=sv.events||[];
    sv.invites=sv.invites||[{code:sv.invite,uses:0,max:0}];sv.webhooks=[];sv.automod=sv.automod||[];sv.bans=[]});
  if(selectServerId&&state.servers.some(s=>s.id===selectServerId))state.activeServer=selectServerId;
  else if(!state.servers.some(s=>s.id===prevServer))state.activeServer=state.servers[0]?.id;
