@@ -1559,6 +1559,8 @@ document.addEventListener("click",e=>{
    <button data-action="server-guide"> サーバーガイド</button>
    <button data-action="server-nick"> サーバープロフィール（ニックネーム）</button>
    <button data-action="make-folder" data-id="${s.id}"> フォルダに入れる</button>
+   <button data-action="move-server" data-id="${s.id}" data-dir="-1"> サーバーを上へ</button>
+   <button data-action="move-server" data-id="${s.id}" data-dir="1"> サーバーを下へ</button>
    <button class="danger" data-action="delete-server"> サーバーを削除</button>`);break}
  case "invite":navigator.clipboard?.writeText(s.invite);toast("招待コード「"+s.invite+"」をコピーしました");closePopover();break;
  case "server-settings":closePopover();serverSettingsModal();break;
@@ -2025,6 +2027,16 @@ document.addEventListener("click",e=>{
    navigator.clipboard?.writeText(m?m.text:"");closePopover();toast("コピーしました");break}
  case "copy-id":navigator.clipboard?.writeText(id);closePopover();toast("IDをコピーしました");break;
  case "mark-unread":{const c=channel();if(c)c.unread=(c.unread||0)+1;closePopover();save();render();break}
+ case "move-server":{const i=state.servers.findIndex(x=>x.id===id);
+   const j=i+(+t.dataset.dir);if(i<0||j<0||j>=state.servers.length)break;
+   [state.servers[i],state.servers[j]]=[state.servers[j],state.servers[i]];
+   state.serverOrder=state.servers.map(x=>x.id);closePopover();save();render();break}
+ case "move-channel":{const sv=server();if(!sv)break;
+   for(const cat of sv.categories){const i=cat.channels.findIndex(x=>x.id===id);
+     if(i>=0){const j=i+(+t.dataset.dir);
+       if(j>=0&&j<cat.channels.length)[cat.channels[i],cat.channels[j]]=[cat.channels[j],cat.channels[i]];
+       break}}
+   closePopover();save();render();break}
  case "export-data":{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   const aEl=document.createElement("a");aEl.href=URL.createObjectURL(blob);aEl.download="hibiki-data.json";aEl.click();break}
  case "reset-data":if(confirm("初期状態に戻しますか？カスタムとメッセージが消えます。")){
@@ -2115,7 +2127,9 @@ document.addEventListener("contextmenu",e=>{
    popoverAt(e.clientX,e.clientY,`
     <button data-action="open-channel" data-id="${id}">チャンネルを開く</button>
     <button data-action="channel-settings" data-id="${id}">チャンネル設定</button>
-    <button data-action="toggle-chan-mute">通知をミュート切替</button>`);return}
+    <button data-action="toggle-chan-mute">通知をミュート切替</button>
+    <button data-action="move-channel" data-id="${id}" data-dir="-1">チャンネルを上へ</button>
+    <button data-action="move-channel" data-id="${id}" data-dir="1">チャンネルを下へ</button>`);return}
 });
 document.addEventListener("keydown",e=>{
  if(e.key==="Escape"){closeModal();closePopover();ui.editing=null;renderMain();return}
@@ -2208,7 +2222,7 @@ document.addEventListener("drop",e=>{
  const from=state.servers.findIndex(x=>x.id===dragServerId);
  const to=state.servers.findIndex(x=>x.id===b.dataset.id);
  const [moved]=state.servers.splice(from,1);state.servers.splice(to,0,moved);
- dragServerId=null;save();render();toast("サーバーの並びを変えました")});
+ state.serverOrder=state.servers.map(x=>x.id);dragServerId=null;save();render();toast("サーバーの並びを変えました")});
 function showWelcome(){
  openModal(`<div class="modal-body"><div class="welcome-hero">
  <div class="logo" style="color:#fff">${icon("chat",44)}</div><h2 style="font-size:26px">Hibiki へようこそ</h2>
@@ -2239,7 +2253,8 @@ async function api(path,method="GET",body){
 function applyBootstrap(data,selectServerId){
  const prevView=state.view,prevServer=state.activeServer,prevChannel=state.activeChannel;
  state.online=true;state.myId=data.me.id;state.coins=data.me.coins||0;extrasHash="";
- state.users=data.users;state.servers=data.servers;state.messages=data.messages;state.dms=data.dms;
+ state.users=data.users;state.servers=data.servers;
+ if(state.serverOrder)data.servers.sort((a,b)=>{const ia=state.serverOrder.indexOf(a.id),ib=state.serverOrder.indexOf(b.id);return (ia<0?999:ia)-(ib<0?999:ib)});state.messages=data.messages;state.dms=data.dms;
  // preserve local-only server extras defaults
  state.servers.forEach(sv=>{const seen=new Set();
    sv.roles=(sv.roles||[]).filter(r=>r&&!seen.has(r.id)&&seen.add(r.id));
