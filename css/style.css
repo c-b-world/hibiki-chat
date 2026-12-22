@@ -423,3 +423,37 @@ body.compact .msg .avatar-wrap{display:none}
 }
 .rail-btn .initial{position:absolute;inset:0;display:grid;place-items:center;
  text-align:center;line-height:1;font-size:16px;font-weight:700}
+.avatar-wrap{position:relative;display:inline-block;flex:none;line-height:1}
+.presence{width:12px;height:12px;min-width:12px;min-height:12px}
+.presence.idle{background:var(--yellow)}
+.presence.dnd{background:var(--red)}
+.presence.offline{background:#80848e}
+.grad-name{-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.grad-anim{background-size:200% 100%;animation:gradmove 3s linear infinite}
+@keyframes gradmove{to{background-position:200% 0}}
+.name-glow{filter:drop-shadow(0 0 6px rgba(255,255,255,.45))}
+.name-font-round{font-family:"M PLUS Rounded 1c",sans-serif}
+.name-font-serif{font-family:"Hiragino Mincho ProN",serif}
+.name-font-mono{font-family:ui-monospace,Consolas,monospace}
+.name-font-pop{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800}
+.premium-badge{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(90deg,#5865f2,#ec4899);
+ color:#fff;font-size:10px;font-weight:800;border-radius:4px;padding:2px 6px;vertical-align:2px;margin-left:4px}
+.frame-neon{border:3px solid #00e5ff;box-shadow:0 0 10px #00e5ff}
+.frame-sakura{border:3px solid #ffb7d5;box-shadow:0 0 10px #ff8fbF}
+.frame-fire{border:3px solid #ff7a18;box-shadow:0 0 12px #ff5722}
+.frame-ice{border:3px solid #a5f3fc;box-shadow:0 0 10px #67e8f9}
+.frame-galaxy{border:3px solid #a855f7;box-shadow:0 0 12px #7c3aed}
+.frame-crown{border:3px solid var(--yellow);box-shadow:0 0 10px var(--yellow)}
+.frame-rainbow{border:3px solid transparent;background:linear-gradient(#313338,#313338) padding-box,
+ linear-gradient(45deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f) border-box}
+.avatar.animated{animation:bob 2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.shop-grid{flex:1;min-height:0;align-content:start}
+@media(max-width:900px){
+ .sidebar.show{transform:none}
+ .settings-layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ .settings-nav{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:12px;gap:4px}
+ .settings-nav .sn-head,.settings-nav .sn-sep,.settings-nav .sn-version{display:none}
+ .settings-nav button{width:auto;white-space:nowrap;flex:none}
+ .settings-close{top:12px;right:12px}
+}
