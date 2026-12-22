@@ -104,6 +104,7 @@ const BG_PRESETS=[
  ["キャンディ","linear-gradient(135deg,#ff9ecb,#a855f7,#00c6ff)"],["エンバー","linear-gradient(135deg,#1a0505,#571c0c,#ff7a18)"]];
 const FRAMES=[["none","なし"],["neon","ネオン"],["gold","ゴールド"],["sakura","サクラ"],["galaxy","ギャラクシー"],["rainbow","レインボー"],["fire","ファイア"],["ice","アイス"],["cat","ねこみみ"],["crown","クラウン"],["star","スター"],["heart","ハート"]];
 const EMOJIS=REACTION_ICONS.map(x=>x[0]);
+const MSG_EMOJIS=["😀","😁","😂","🤣","😊","😍","😘","😎","🤔","😴","😭","😱","🥺","😡","🥳","🤯","😇","🙃","😉","😋","🤤","😪","🤗","🫡","👍","👎","👏","🙏","💪","🔥","✨","⭐","❤️","💙","💜","🖤","💯","🎉","🎂","🍰","🍜","🍣","🍺","☕","🎵","🎮","🐱","🐶","🦊","🌸","🌙","☀️","🌧️","❄️","⚡","💤","👀","💀","🤡","👻","🎃","🚀","💎","🏆","📌","✅","❌","❓","❗","💬","📢","🔔","🎁","🌈","🍀","🐾","🎤","🎧","📷","💻","📱"];
 
 function seed(){
  const t=now(), m=6e4;
@@ -173,10 +174,8 @@ if(!state.users||!state.servers)state=seed();
  Object.values(state.users||{}).forEach(u=>{u.emoji="";u.badges=(u.badges||[]).map(b=>ICONS[b]?b:"star")});
  (state.servers||[]).forEach(sv=>{if(sv.icon&&strip(sv.icon)==="")sv.icon="";
    (sv.emojis||[]).forEach(e=>{if(strip(e.emoji)==="")e.emoji=(e.name||"H").slice(0,1).toUpperCase()})});
- const fixMsgs=list=>(list||[]).forEach(m=>{m.text=strip(m.text);
-   if(m.reactions){const nr={};for(const [k,v] of Object.entries(m.reactions)){
-     const nk=ICONS[k]?k:(keyMap[k.replace("\uFE0F","")]||"star");nr[nk]=[...new Set([...(nr[nk]||[]),...v])]}
-     m.reactions=nr}
+ const fixMsgs=list=>(list||[]).forEach(m=>{
+   // メッセージ本文とリアクションの絵文字は残す（UIアイコンだけ自作SVG）
    if(m.sticker&&!STICKERS.some(x=>x[0]===m.sticker))m.sticker="star"});
  Object.values(state.messages||{}).forEach(fixMsgs);
  Object.values(state.dms||{}).forEach(fixMsgs);
@@ -373,12 +372,12 @@ function msgHTML(m,prev,list){
   ${ui.editing===m.id
    ?`<textarea id="edit-box" rows="2" style="width:100%;background:var(--input);border:0;border-radius:6px;padding:8px;outline:none">${esc(m.text)}</textarea>
     <div style="font-size:12px;color:var(--muted);margin-top:4px">Enterで保存 ・ Escでキャンセル</div>`
-   :`${m.sticker?`<div class="sticker">${stickerSVG(m.sticker)}</div>`:`<div class="msg-text">${md(m.text)}${m.edited?' <span class="edited">(編集済み)</span>':""}</div>`}
+   :`${m.sticker?`<div class="sticker">${stickerSVG(m.sticker)}</div>`:`<div class="msg-text ${/^[\p{Extended_Pictographic}\uFE0F\s]{1,12}$/u.test(m.text.trim())&&m.text.trim()?"jumbo":""}">${md(m.text)}${m.edited?' <span class="edited">(編集済み)</span>':""}</div>`}
     ${m.image?`<img class="msg-img" src="${m.image}" alt="添付画像" data-action="zoom-img">`:""}
     ${m.poll?pollHTML(m):""}`}
   ${(m.thread&&m.thread.length)?`<button class="tag" data-action="open-thread" data-id="${m.id}" style="margin-top:6px;cursor:pointer"> ${m.thread.length}件の返信</button>`:""}
   ${reactions.length?`<div class="reactions">${reactions.map(([e,who])=>
-   `<button class="reaction ${e.endsWith("-super")?"super":""} ${who.includes(myId())?"mine":""}" data-action="react" data-id="${m.id}" data-emoji="${e}" title="${who.map(id=>state.users[id]?.name).join(", ")}">${icon(ICONS[e.replace("-super","")]?e.replace("-super",""):"star",17)}<span class="cnt">${who.length}</span></button>`).join("")}</div>`:""}
+   `<button class="reaction ${e.endsWith("-super")?"super":""} ${who.includes(myId())?"mine":""}" data-action="react" data-id="${m.id}" data-emoji="${e}" title="${who.map(id=>state.users[id]?.name).join(", ")}">${ICONS[e.replace("-super","")]?icon(e.replace("-super",""),17):`<span class="msg-emoji">${esc(e.replace("-super",""))}</span>`}<span class="cnt">${who.length}</span></button>`).join("")}</div>`:""}
  </div>
  <div class="msg-actions">
   <button data-action="react-picker" data-id="${m.id}" title="リアクション">${icon("smile",18)}</button>
@@ -1239,7 +1238,9 @@ document.addEventListener("click",e=>{
    if(state.voice&&state.voice.channelId===cid){leaveVoice()}
    else joinVoice(cid);break}
  case "emoji":{const r=t.getBoundingClientRect();
-  popoverAt(r.left-300,r.top-330,`<div class="pop-head">リアクション</div>
+  popoverAt(r.left-300,r.top-380,`<div class="pop-head">絵文字</div>
+   <div class="emoji-grid msg-emoji-grid">${MSG_EMOJIS.map(e=>`<button data-action="insert-emoji" data-id="${e}">${e}</button>`).join("")}</div>
+   <div class="pop-head">オリジナルアイコン</div>
    <div class="emoji-grid">${REACTION_ICONS.map(([id2,label])=>`<button data-action="insert-emoji" data-id=":${id2}: " title="${label}">${icon(id2,26)}</button>`).join("")}</div>
    ${(server()?.emojis||[]).length?`<div class="pop-head">カスタムアイコン</div><div class="emoji-grid">
     ${server().emojis.map(e=>`<button data-action="insert-emoji" data-id=":${e.name}: " title=":${e.name}:">${esc(e.emoji)}</button>`).join("")}</div>`:""}`,"emoji-pop");break}
@@ -1247,7 +1248,9 @@ document.addEventListener("click",e=>{
  case "react-picker":{const r=t.getBoundingClientRect();
   popoverAt(r.left-280,r.bottom+4,`<div class="pop-head">リアクション</div><div class="emoji-grid">
    ${REACTION_ICONS.map(([em,label])=>`<button data-action="react" data-id="${id}" data-emoji="${em}" title="${label}">${icon(em,26)}</button>`).join("")}</div>
-   <div class="pop-head">スーパーリアクション（無料）</div><div class="emoji-grid">
+   <div class="pop-head">絵文字</div><div class="emoji-grid msg-emoji-grid">
+   ${MSG_EMOJIS.slice(0,24).map(e=>`<button data-action="react" data-id="${id}" data-emoji="${e}">${e}</button>`).join("")}</div>
+   <div class="pop-head">スーパーリアクション（5コイン）</div><div class="emoji-grid">
    ${REACTION_ICONS.map(([em,label])=>`<button data-action="react" data-id="${id}" data-emoji="${em}-super" title="スーパー${label}" style="color:#f0b232">${icon(em,26)}</button>`).join("")}</div>`,"emoji-pop");break}
  case "react":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
   const em=t.dataset.emoji;

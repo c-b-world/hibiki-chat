@@ -514,3 +514,7 @@ body{font-family:"gg sans","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;f
  font-size:10px;font-weight:800;padding:1px 5px;vertical-align:2px}
 .premium-badge{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(90deg,#5865f2,#eb459e);
  color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:800;vertical-align:2px}
+
+.msg-text.jumbo{font-size:44px;line-height:1.25}
+.msg-emoji-grid button{font-size:22px}
+.msg-emoji{font-size:16px}
