@@ -693,3 +693,22 @@ body.underline-links .msg-text a{text-decoration:underline}
 .switch-row{align-items:center}
 input[type="color"]{width:56px;height:36px;padding:2px;border:0;border-radius:6px;background:#1e1f22;cursor:pointer}
 input[type="file"]{color:var(--muted);font-size:13px}
+
+/* ---------- v18 左寄せ・高さ中央 ---------- */
+.rail-btn{display:grid;place-items:center;text-align:center;line-height:1;padding:0}
+.rail-btn .initial{display:grid;place-items:center;width:100%;height:100%;line-height:1;text-align:center}
+.avatar{display:inline-grid;place-items:center;line-height:1;flex:none}
+.avatar .initial{display:grid;place-items:center;width:100%;height:100%;line-height:1;text-align:center}
+button{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;text-align:left}
+.btn,.preset,.comp-btn,.icon-btn,.circle-btn,.rail-btn,.switcher-item{justify-content:center;text-align:center}
+.chan,.dm-item,.member,.friend-row,.cat-row,.settings-nav button,.popover button,.quest-row,.compare-row{
+ display:flex;align-items:center;text-align:left}
+.chan .hash,.dm-item .hash{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1}
+.icon,.hash svg{vertical-align:middle;flex:none}
+.msg-head{align-items:center}
+.chat-head{align-items:center}
+.user-panel{align-items:center}
+.sn-head{text-align:left}
+h1,h2,h3,.pop-head,.role-head,.cat-row{text-align:left}
+.field label{text-align:left}
+input,textarea,select{text-align:left}
