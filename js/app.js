@@ -461,6 +461,7 @@ function msgHTML(m,prev,list){
   <button data-action="reply" data-id="${m.id}" title="返信">${icon("reply",18)}</button>
   <button data-action="pin" data-id="${m.id}" title="ピン留め">${icon("pin",18)}</button>
   <button data-action="bookmark" data-id="${m.id}" title="ブックマーク">${icon("star",18)}</button>
+  <button data-action="quote" data-id="${m.id}" title="引用">${icon("quote",18)}</button>
   <button data-action="open-thread" data-id="${m.id}" title="スレッド">${icon("thread",18)}</button>
   <button data-action="forward" data-id="${m.id}" title="転送">${icon("forward",18)}</button>
   <button data-action="speak" data-id="${m.id}" title="読み上げ">${icon("volume",18)}</button>
@@ -1744,7 +1745,16 @@ document.addEventListener("click",e=>{
  case "feedback-send":{const kind=$("#fb-kind")?.value,text=$("#fb-text")?.value.trim();
    if(!text){toast("内容を入力してね");break}
    state.feedback=state.feedback||[];state.feedback.unshift({kind,text,time:Date.now(),by:myId()});
+   const off=state.servers.find(sv=>sv.name==="Hibiki 公式");
+   const fch=off?.channels.find(c=>c.name==="フィードバック"||c.name==="開発ログ");
+   if(off&&fch&&state.online){const prev={view:state.view,sv:state.activeServer,ch:state.activeChannel};
+     state.view="server";state.activeServer=off.id;state.activeChannel=fch.id;
+     pushMessage(`【フィードバック：${kind}】\n${text}`,myId(),{});
+     state.view=prev.view;state.activeServer=prev.sv;state.activeChannel=prev.ch}
    save();closeModal();toast("フィードバックありがとう！");break}
+ case "quote":{const m=currentMessages().find(x=>x.id===id);const ta=$("#composer");
+   if(m&&ta){ta.value=`> ${m.text.split("\n")[0]}\n`+ta.value;ta.focus();
+     state.drafts=state.drafts||{};state.drafts[state.activeChannel||state.activeDM]=ta.value;save()}break}
  case "bookmark":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
    state.bookmarks=state.bookmarks||[];
    if(state.bookmarks.some(b=>b.id===id)){state.bookmarks=state.bookmarks.filter(b=>b.id!==id);toast("ブックマークを外しました")}
