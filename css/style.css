@@ -599,3 +599,18 @@ body.theme-light .popover{background:#fff}
 .composer textarea{flex:1;min-height:44px;max-height:180px;line-height:1.5;font-size:16px;padding:10px 6px;font-family:system-ui,sans-serif;letter-spacing:normal;white-space:pre-wrap;word-break:break-word}
 .comp-btn{flex:none;width:40px;height:44px;display:grid;place-items:center}
 .composer textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0}
+/* v84 design polish */
+:root{--radius:12px}
+.msg{border-radius:8px;transition:background .15s}
+.chan-btn,.dm-item,.member{border-radius:8px;transition:background .15s,color .15s}
+.rail-btn{transition:border-radius .2s,background .2s,transform .15s}
+.rail-btn:hover{transform:translateY(-1px)}
+.composer{border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.25)}
+.modal{border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.5)}
+.popover{border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.45)}
+.btn{border-radius:10px;transition:filter .15s,transform .1s}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:scale(.98)}
+.embed-card{border-radius:12px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{border-radius:8px}
