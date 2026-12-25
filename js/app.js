@@ -1740,7 +1740,7 @@ document.addEventListener("click",e=>{
    else{state.bookmarks.unshift({id,text:m.text,author:m.author,time:m.time,channel:channel()?.name||"DM"});toast("ブックマークしました")}
    save();break}
  case "bookmarks":{const list=state.bookmarks||[];
-   openModal(modalShell("ブックマーク",list.length?list.map(b=>`<div class="quest-row" style="padding:10px 12px">
+   openModal(modalShell("ブックマーク",(state.scheduled||[]).length?`<div class="quest-row" style="padding:10px 12px"><div style="flex:1"><b>予約送信中</b><div>${state.scheduled.map(x=>esc(x.text)+"（"+fmtTime(x.at)+"）").join("<br>")}</div></div></div>`:"")+(list.length?list.map(b=>`<div class="quest-row" style="padding:10px 12px">
      <div style="flex:1"><b>${esc(state.users[b.author]?.name||"")}</b> <span style="color:var(--faint);font-size:12px">#${esc(b.channel)} ${fmtTime(b.time)}</span>
      <div>${md(b.text)}</div></div>
      <button class="btn gray" data-action="bookmark" data-id="${b.id}">外す</button></div>`).join("")
