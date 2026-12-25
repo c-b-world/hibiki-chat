@@ -488,6 +488,7 @@ function composerHTML(placeholder){
   <button class="comp-btn" data-action="emoji" title="絵文字">${icon("smile",21)}</button>
   <button class="comp-btn" data-action="effect" title="メッセージエフェクト">${icon("wand",21)}</button>
   <button class="comp-btn" data-action="schedule" title="予約送信">${icon("clock",19)}</button>
+  <button class="comp-btn" data-action="feedback" title="フィードバック">${icon("chat",19)}</button>
   <button class="comp-btn" data-action="bookmarks" title="ブックマーク一覧">${icon("star",19)}</button>
   <button class="comp-btn send" data-action="send" title="送信">${icon("send",19)}</button>
  </div>
@@ -1734,6 +1735,16 @@ document.addEventListener("click",e=>{
   break}
  case "reply":ui.replyTo=id;renderMain();$("#composer")?.focus();break;
  case "cancel-reply":ui.replyTo=null;renderMain();break;
+ case "feedback":{openModal(modalShell("フィードバック",`
+   <div class="field"><label>種類</label><select id="fb-kind" class="text-input">
+     <option>不具合</option><option>要望</option><option>質問</option><option>その他</option></select></div>
+   <div class="field"><label>内容</label><textarea id="fb-text" class="text-input" rows="5" placeholder="気づいたこと・ほしい機能・質問を書いてね"></textarea></div>
+   <button class="btn blurple" data-action="feedback-send">送信する</button>
+   <div class="hint" style="margin-top:8px">送信内容は公式サーバーの #お知らせ ではなく、開発用に記録されます（この端末に保存）</div>`));break}
+ case "feedback-send":{const kind=$("#fb-kind")?.value,text=$("#fb-text")?.value.trim();
+   if(!text){toast("内容を入力してね");break}
+   state.feedback=state.feedback||[];state.feedback.unshift({kind,text,time:Date.now(),by:myId()});
+   save();closeModal();toast("フィードバックありがとう！");break}
  case "bookmark":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
    state.bookmarks=state.bookmarks||[];
    if(state.bookmarks.some(b=>b.id===id)){state.bookmarks=state.bookmarks.filter(b=>b.id!==id);toast("ブックマークを外しました")}
