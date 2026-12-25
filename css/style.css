@@ -614,3 +614,6 @@ body.theme-light .popover{background:#fff}
 .embed-card{border-radius:12px}
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-thumb{border-radius:8px}
+/* v85 */
+.msg-actions{border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.reaction{border-radius:999px}
