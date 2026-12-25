@@ -460,6 +460,7 @@ function msgHTML(m,prev,list){
   <button data-action="react-picker" data-id="${m.id}" title="リアクション">${icon("smile",18)}</button>
   <button data-action="reply" data-id="${m.id}" title="返信">${icon("reply",18)}</button>
   <button data-action="pin" data-id="${m.id}" title="ピン留め">${icon("pin",18)}</button>
+  <button data-action="bookmark" data-id="${m.id}" title="ブックマーク">${icon("star",18)}</button>
   <button data-action="open-thread" data-id="${m.id}" title="スレッド">${icon("thread",18)}</button>
   <button data-action="forward" data-id="${m.id}" title="転送">${icon("forward",18)}</button>
   <button data-action="speak" data-id="${m.id}" title="読み上げ">${icon("volume",18)}</button>
@@ -480,12 +481,14 @@ function composerHTML(placeholder){
   <button data-action="cancel-reply">${icon("x",16)}</button></div>`:""}
  <div class="composer ${reply?"has-reply":""}">
   <button class="comp-btn" data-action="attach" title="画像を添付">${icon("plus",21)}</button><input type="file" id="attach-file" accept="image/*" hidden>
-  <textarea id="composer" rows="1" placeholder="${esc(placeholder)}"></textarea>
+  <textarea id="composer" rows="1" placeholder="${esc(placeholder)}">${esc((state.drafts||{})[state.activeChannel||state.activeDM]||"")}</textarea>
   <button class="comp-btn" data-action="gift" title="ギフトを贈る（無料）">${icon("gift",21)}</button>
   <button class="comp-btn" data-action="gif" title="GIF">${icon("gif",21)}</button>
   <button class="comp-btn" data-action="sticker-picker" title="スタンプ">${icon("sticker",21)}</button>
   <button class="comp-btn" data-action="emoji" title="絵文字">${icon("smile",21)}</button>
   <button class="comp-btn" data-action="effect" title="メッセージエフェクト">${icon("wand",21)}</button>
+  <button class="comp-btn" data-action="schedule" title="予約送信">${icon("clock",19)}</button>
+  <button class="comp-btn" data-action="bookmarks" title="ブックマーク一覧">${icon("star",19)}</button>
   <button class="comp-btn send" data-action="send" title="送信">${icon("send",19)}</button>
  </div>
  <div class="slash-hint">Enterで送信 ・ Shift+Enterで改行 ・ /help でコマンド ・ Ctrl+/ でショートカット ・ **太字** *斜体* ||ネタバレ|| #部屋名 @メンション</div></div>`}
@@ -1518,6 +1521,14 @@ function maybeReply(){
   else state.messages[state.activeChannel].push(m);
   save();render()},1100+Math.random()*900)},500);
 }
+setInterval(()=>{const due=(state.scheduled||[]).filter(x=>x.at<=Date.now());
+ if(!due.length)return;
+ state.scheduled=state.scheduled.filter(x=>x.at>Date.now());
+ due.forEach(x=>{const prev={view:state.view,ch:state.activeChannel,dm:state.activeDM};
+   state.view=x.view;state.activeChannel=x.channelId;state.activeDM=x.dm;
+   pushMessage(x.text,myId(),{});
+   state.view=prev.view;state.activeChannel=prev.ch;state.activeDM=prev.dm});
+ save();renderMain();toast("予約メッセージを送信しました")},15000);
 function sendCurrent(){
  const ta=$("#composer"); if(!ta)return;
  const text=ta.value.trim(); if(!text)return;
@@ -1529,7 +1540,7 @@ function sendCurrent(){
  if(state.view==="server"&&sv&&(sv.automod||[]).some(w=>w&&text.includes(w))){
   audit(sv,"のメッセージをAutoModがブロックしました");save();
   toast(" AutoMod：禁止ワードを含むため送信できません");return}
- ta.value="";
+ ta.value="";if(state.drafts)delete state.drafts[state.activeChannel||state.activeDM];
  if(text.startsWith("/")){if(slash(text))return}
  pushMessage(text,myId(),ui.effect?{effect:ui.effect}:{}); if(ui.effect==="confetti")confetti(); ui.effect=""; maybeReply();
  requestAnimationFrame(()=>$("#composer")?.focus());
@@ -1723,6 +1734,25 @@ document.addEventListener("click",e=>{
   break}
  case "reply":ui.replyTo=id;renderMain();$("#composer")?.focus();break;
  case "cancel-reply":ui.replyTo=null;renderMain();break;
+ case "bookmark":{const m=currentMessages().find(x=>x.id===id);if(!m)break;
+   state.bookmarks=state.bookmarks||[];
+   if(state.bookmarks.some(b=>b.id===id)){state.bookmarks=state.bookmarks.filter(b=>b.id!==id);toast("ブックマークを外しました")}
+   else{state.bookmarks.unshift({id,text:m.text,author:m.author,time:m.time,channel:channel()?.name||"DM"});toast("ブックマークしました")}
+   save();break}
+ case "bookmarks":{const list=state.bookmarks||[];
+   openModal(modalShell("ブックマーク",list.length?list.map(b=>`<div class="quest-row" style="padding:10px 12px">
+     <div style="flex:1"><b>${esc(state.users[b.author]?.name||"")}</b> <span style="color:var(--faint);font-size:12px">#${esc(b.channel)} ${fmtTime(b.time)}</span>
+     <div>${md(b.text)}</div></div>
+     <button class="btn gray" data-action="bookmark" data-id="${b.id}">外す</button></div>`).join("")
+     :'<div class="empty">ブックマークはまだありません</div>'));break}
+ case "schedule":{const ta=$("#composer");const text=ta?.value.trim();
+   if(!text){toast("先にメッセージを入力してね");break}
+   const mins=prompt("何分後に送信する？（分）","5");if(mins===null)break;
+   const at=Date.now()+Math.max(1,+mins||5)*60000;
+   state.scheduled=state.scheduled||[];
+   state.scheduled.push({id:uid(),text,at,channelId:state.activeChannel,dm:state.activeDM,view:state.view});
+   ta.value="";if(state.drafts)delete state.drafts[state.activeChannel||state.activeDM];
+   save();toast(`${mins}分後に予約しました`);break}
  case "pin":{const m=currentMessages().find(x=>x.id===id);m.pinned=!m.pinned;save();renderMain();
   if(isOnline())api("/api/messages/"+id,"PATCH",{pinned:m.pinned}).catch(()=>{});
   toast(m.pinned?"ピン留めしました":"ピン留めを解除しました");break}
@@ -2122,6 +2152,7 @@ document.addEventListener("input",e=>{
      b.style.display=!q||b.textContent.includes(q)?"":"none"});return}
  if(id==="composer"){if(isOnline())wsSend({type:"typing",channelId:state.activeChannel});
    e.target.style.height="auto";e.target.style.height=Math.min(180,e.target.scrollHeight)+"px";
+   state.drafts=state.drafts||{};state.drafts[state.activeChannel||state.activeDM]=e.target.value;save();
    autocomplete(e.target);return}
  const u=me();
  const map={"pf-name":v=>u.name=v||u.name,"pf-username":v=>u.username=v,"pf-status-text":v=>u.statusText=v,
